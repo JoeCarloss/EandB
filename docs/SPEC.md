@@ -3,13 +3,20 @@
 이 문서는 Claude Code가 개발을 진행하기 위한 기준 문서다. 저장 위치는 `docs/SPEC.md`.
 작업 규칙은 루트의 `CLAUDE.md`를 따른다.
 
+번역본, 난이도, 구절 선정 방침은 `docs/SPEC-ADDENDUM-01.md`에서 들어왔고 이 문서에 반영을 마쳤다(2027-01-01). 반영하면서 사용자와 바꾼 내용이 있으므로, 두 문서가 다르면 **이 문서를 따른다**. 추가 명세는 배경 기록으로 보관한다.
+
+`docs/SPEC-ADDENDUM-02.md`도 반영했다(2027-01-01). 그 문서의 `보류` 항목은 아직 정하지 않았으므로 구현하지 않고, 회화 관련 `나중` 항목은 첫 10개를 검수한 뒤 다시 정한다.
+
+**구현 상태**: 앱과 빌드 도구는 아직 이전 형식(WEB 단일, 자체 번역 `ko_gloss`)과 이전 레슨 방식(문제 유형 4가지, 해석 보기)으로 동작한다. 4.1절과 5절의 새 형식은 M5a~M5e에서 구현한다.
+
 ---
 
 ## 1. 제품 정의
 
 - **대상**: 성경을 영어로 읽고 싶거나, 매일 5분 묵상과 영어 공부를 함께 하려는 한국인 학습자
-- **핵심**: 성경 1~3절을 3~5분짜리 레슨으로 만들고, 4단계 학습 루프와 현대 회화 연결을 제공
-- **번역본**: World English Bible, `engwebp` 에디션 (구약 하나님 이름을 "LORD"로 표기, 외경 제외)
+- **핵심**: 유명한 성경 구절의 절 전체나 일부 구간을 3~5분짜리 레슨으로 만들고, 짧은 문제를 풀며 구절을 스스로 번역해 완성한 뒤 묵상할 말씀을 만나게 한다. 현대 회화 연결도 제공
+- **영어 본문**: Berean Standard Bible(`engbsb`)과 World English Bible(`engwebp`, 구약 하나님 이름을 "LORD"로 표기, 외경 제외). 절마다 하나를 골라 원문 그대로 쓴다
+- **한국어 본문**: 개역한글판 1961(`korrv`). 구간의 해석과 표현의 뜻풀이는 현대 한국어로 자체 작성한다
 - **방식**: KG(지식 그래프)가 가르칠 내용을 결정하고, 온디바이스 SLM은 예문 문장 생성만 담당
 
 ### 근거 수준
@@ -18,11 +25,17 @@
 |---|---|
 | WEB 본문은 퍼블릭 도메인, 명칭 "World English Bible"은 eBible.org 상표 | 확인됨 (ebible.org/web/copyright.htm) |
 | 본문을 수정한 결과물에 WEB 명칭 사용 불가 | 2차 자료로 확인. 출시 전 1차 고지문 재확인 |
+| BSB 본문은 2023-04-30부로 퍼블릭 도메인 | 확인됨 (berean.bible의 licensing, terms 페이지, 2027-01-01). 고친 글에 Berean 명칭을 쓰지 않기를 "요청"하며, 발췌에 관한 내용은 없다 |
 | eBible.org MP3 오디오 | 사용하지 않음. 오디오는 기기 내장 TTS로 결정 (2027-01-01) |
 | 기기 내장 TTS의 오프라인 동작 | Android 에뮬레이터의 비행기 모드에서 내장 음성으로 합성됨을 로그로 확인 (2027-01-01). **실기기와 iOS는 미확인** |
 | `expo-speech-recognition`의 Expo SDK 58 호환 | **미확인**. 58.x 버전은 배포되어 있음. M4b 착수 전 확인 |
 | iOS에서 기기 내 음성 인식이 가능한 조건 | **미확인**. M4b 착수 전 확인 |
-| 국내 한국어 번역본의 저작권 상태 | **미확인**. 자체 번역으로 회피 |
+| 개역한글판의 국내 저작권 | 저작재산권 보호기간이 2011-12-31에 끝남. 대한성서공회 저작권 안내에서 확인 (2027-01-01). 같은 안내에 성명표시권과 동일성유지권 조항이 있으므로 고치지 않고 출처를 표시한다 |
+| 개역한글판의 미국 등 해외 저작권 | **미확인**. 국내 출시를 우선하고, 본문 전체 파일은 공개 저장소에 올리지 않는다 |
+| 개역한글 텍스트 파일의 정확성 | **미확인**. 공개 저장소 파일이며 원본 대조 전 |
+| 개역개정, 새번역, 공동번역 | 대한성서공회가 저작권을 가지며 이용 허락과 저작권료가 필요함 (같은 안내에서 확인). 사용하지 않는다 |
+| CEFR-J 이용 조건 | 출처를 밝히면 연구·상업 무료 (배포 저장소 기준). 원 약관 재확인 권장 |
+| Bible Gateway Top 100 목록의 재사용 조건 | **미확인**. 구절 번호를 고를 때 참고만 한다 |
 | 모델·콘텐츠 파일 다운로드에 대한 스토어 정책 | 공식 페이지로 확인 (2027-01-01). Apple 2.5.2와 Google 기기 및 네트워크 악용 정책은 실행 코드의 다운로드를 금지한다. DB와 모델 가중치는 데이터라 해당하지 않는다고 해석하며, 실행 엔진은 앱에 포함해야 한다. Apple 4.2.3(ii)에 따라 첫 실행에 필요한 다운로드는 크기를 알리고 동의를 받는다 |
 | 예문 생성이 Google AI 생성 콘텐츠 정책의 대상인지 | **미확정**. M6 착수 전 재확인 |
 | 최신 Xcode의 인텔 맥 지원 여부 | **미확인**. M0에서 확인 |
@@ -30,14 +43,78 @@
 
 ---
 
-## 2. 레슨 플로우 (1레슨 = 1~3절)
+## 2. 레슨 플로우
+
+1레슨은 절 1~3개로 만들며, 절마다 학습할 **구간**을 정한다. 구간은 절 안의 이어진 일부이거나 절 전체다. 첫 콘텐츠는 1절 1구간으로 만든다.
+
+학습자는 짧은 문제를 여러 유형으로 풀면서 구절을 스스로 번역해 완성하고, 마지막에 묵상할 말씀을 만난다(Q-49). 아래 네 단계는 데이터를 묶는 단위이며, 화면에는 단계 이름을 보여주지 않고 진행 바 하나로 잇는다.
 
 | 단계 | type | 내용 | 규칙 |
 |---|---|---|---|
-| 1 | `warmup` | 핵심 청크 3~5개를 소리 → 뜻 4지선다 카드로 학습 | "이미 알아요" 스킵 가능. 스킵 시 `known_claimed`로 등록 |
-| 2 | `decode` | 구절 오디오 + 본문. 청크 하이라이트, 탭하면 뜻 표시 | 한글 해석은 기본 숨김. 지원 기기에서는 따라 말하기(선택) 제공 |
-| 3 | `assemble` | 단어 블록 배열 또는 빈칸 채우기 | 오답 청크는 다음 날 복습으로 편입. `known_claimed` 단어를 틀리면 `learning`으로 되돌림 |
-| 4 | `transfer` | 핵심 표현의 현대 회화 예문 1개 + 확인 문제 1개 | `register = 'biblical'`인 표현은 대상에서 제외 |
+| 1 | `warmup` | 핵심 표현 2~5개를 듣고 뜻 고르기, 듣고 단어 고르기, 짝 맞추기로 학습 | "이미 알아요" 스킵 가능. 스킵 시 `known_claimed`로 등록 |
+| 2 | `decode` | 구절 오디오 + 절 전체 본문. 학습 구간과 청크 하이라이트, 탭하면 표현의 뜻 표시 | 구간 해석과 개역한글은 보여주지 않는다. 지원 기기에서는 따라 말하기(선택) 제공 |
+| 3 | `assemble` | 구간으로 빈칸 채우기, 한국어로 번역하기, 듣고 문장 만들기, 영어로 완성하기 | 오답 청크는 다음 날 복습으로 편입. `known_claimed` 단어를 틀리면 `learning`으로 되돌림 |
+| 4 | `transfer` | 핵심 표현의 현대 회화 예문 1개 + 확인 문제 1개 | `register = 'biblical'`인 표현은 대상에서 제외. 관용구 레슨은 관용구와 뜻을 먼저 보여준 뒤 예문을 제시 |
+
+네 단계가 끝나면 앱이 두 가지를 덧붙인다. 레슨 원본에는 적지 않는다.
+
+1. **틀린 문제 다시 풀기**: 틀린 문제가 있을 때만 나온다
+2. **오늘의 말씀**: 영어 구절, 내가 완성한 번역, 개역한글을 함께 보여준다
+
+### 문제 유형
+
+| 유형 | 단계 | mode | 푸는 방법 | 구현 |
+|---|---|---|---|---|
+| 듣고 뜻 고르기 | `warmup` | `audio_to_meaning` | 소리를 듣고 한국어 뜻 4개 중 선택 | M3 |
+| 듣고 단어 고르기 | `warmup` | `audio_to_word` | 소리를 듣고 영어 4개 중 선택 | M5c-2 |
+| 짝 맞추기 | `warmup` | `match: true` | 영어와 한국어 뜻을 잇기. 표현이 3개 이상일 때만 | M5c-2 |
+| 빈칸 채우기 | `assemble` | `cloze` | 구절의 빈칸에 들어갈 말 선택. 필요한 레슨에만 | M3 |
+| 한국어로 번역하기 | `assemble` | `translate_ko` | 영어 구절을 보고 한국어 블록 배열. 필수 | M5c-1 |
+| 듣고 문장 만들기 | `assemble` | `listen_build` | 소리만 듣고 영어 블록 배열 | M5c-2 |
+| 영어로 완성하기 | `assemble` | `word_bank` | 내가 완성한 번역을 보고 영어 블록 배열. 필수 | M3, M5c-1 |
+| 회화에 쓰기 | `transfer` | `check` | 현대 예문을 본 뒤 빈칸 완성 | M3 |
+
+- 레슨마다 유형의 구성을 조금씩 바꾸고, 짧은 구절은 문제를 줄인다. `assemble`의 문제는 원본에 적은 순서로 내며, `translate_ko`는 `word_bank`보다 앞에 둔다
+- 하트나 기회 제한은 두지 않는다. 틀려도 레슨이 끝나지 않는다
+- 3~5분에 끝나는지는 **미확인**이다. 첫 레슨으로 재 보고 문제 수를 조절한다
+
+마 5:13의 예: `salt` 듣고 뜻 고르기 → `earth` 듣고 단어 고르기 → `the salt of the earth` 듣고 뜻 고르기 → 짝 맞추기 → 구절 듣고 읽기 → 빈칸 채우기 → 한국어로 번역하기 → 듣고 문장 만들기 → 영어로 완성하기 → 현대 예문 → 회화 문제 → (틀린 문제 다시) → 오늘의 말씀. 채점하는 문제 9개와 읽는 화면 2개다.
+
+### 틀린 문제 다시 풀기
+
+- 틀린 문제는 네 단계가 끝난 뒤 다시 낸다. 맞힐 때까지 반복하고, 모두 맞히면 오늘의 말씀으로 간다
+- 틀리면 정답을 보여주므로 누구나 끝까지 갈 수 있다
+- **점수와 복습에는 처음 답만 반영한다.** 다시 푼 답은 `review_log`에 `step_type = 'retry'`로 남기고 박스와 점수는 바꾸지 않는다
+
+### 오늘의 말씀
+
+- 영어 절 전체(학습 구간 강조), 내가 완성한 번역, 개역한글 절 전체를 차례로 보여준다. 개역한글은 **이 화면에서 처음** 보여준다(Q-50)
+- 문제, 점수, 묵상 질문을 넣지 않는다. 결과는 다음 화면(S5)에서 보여준다
+- 내가 완성한 번역에는 "이해를 돕는 해석"이라고 표시해 성경 본문과 구분한다
+- 영어와 개역한글이 어긋나는 절은 `ko_note`를 함께 보여준다
+- 내가 완성한 번역은 레슨을 하는 동안만 보관하고 DB에 저장하지 않는다
+
+### 본문과 해석 규칙
+
+- BSB, WEB, 개역한글 본문은 한 글자도 고치지 않는다. 이어진 일부를 그대로 잘라 쓰는 발췌만 허용하고, 절 전체가 아니면 화면에 "일부"라고 표시한다
+- 한 절 안에서 BSB와 WEB의 표현을 섞지 않는다
+- 절마다 영어 번역본은 다음 순서로 고른다: ① 현대 영어로 더 자연스럽고 오늘 쓸 표현이 있는 쪽 ② 길이가 레슨에 맞는 쪽 ③ 개역한글과 뜻·시제가 더 잘 맞는 쪽 ④ 같으면 BSB. 저작할 때 정해 레슨 원본에 적고, 앱은 고르지 않는다
+- 개역한글은 절 전체만, 오늘의 말씀 화면에서 보여준다. 영어 번역본의 번역이 아니므로 영어와 어긋나는 절은 `ko_note`로 짧게 설명한다
+- 모든 구간에 자체 해석 `excerpt_ko`를 쓴다. 구간이 절 전체여도 쓴다. 한국어로 번역하기의 모범 번역으로 써야 하는데 개역한글은 영어와 짝이 맞지 않기 때문이다
+- 자체 해석은 기존 한국어 번역본의 문장을 옮겨 오지 않는다
+
+### 문제 작성 규칙
+
+- 빈칸 문제의 오답은 문법이나 뜻으로 분명히 틀려야 한다. 본문을 외워야만 가릴 수 있는 오답은 쓰지 않는다
+- 뜻 고르기의 보기는 형식을 맞춘다. 정답에 뜻을 두 개 적으면 오답에도 두 개씩 적는다
+- 단어 배열의 섞는 단어로, 한글 제시문과 뜻이 맞는 다른 올바른 문장이 만들어지면 안 된다
+- 한국어로 번역하기의 블록을 이으면 `excerpt_ko`와 같아야 한다. 다른 자연스러운 어순이 있으면 `accepted_orders`에 모두 적는다
+- 한국어 오답 블록은 뜻이 분명히 다른 말로 쓴다. 바꿔 넣어도 맞는 번역이 되는 말(높임말, 비슷한말, 조사만 다른 말)은 쓰지 않는다
+- 모범 번역과 한국어 블록의 초안은 AI가 쓸 수 있다. 다른 콘텐츠와 똑같이 검수와 승인을 거치며, 앱 안에서 실시간으로 번역하지 않는다
+- 확인 문제는 정답 단어만 블록으로 나오므로 빈칸을 3개 이상 두기를 권한다. 다른 어순도 맞는 문장이 되지 않는지 확인한다
+- 4지선다의 오답은 3개 이상 둔다. 정답이나 보기에 "(문어적 표현)" 같은 꼬리표를 붙이지 않는다. 쓰임새는 `register`로 적고 앱이 답한 뒤에 보여준다
+- 조립 문제의 지시문은 성경 본문 그대로 만드는 문제임을 밝힌다
+- 표현의 뜻이 구절과 일상에서 다르면 설명에 두 뜻을 모두 적는다
 
 ### 채점 규칙
 
@@ -46,6 +123,10 @@
 - 오답이 나온 토큰 위치를 `lexeme_map`으로 역추적해 해당 lexeme의 숙련도를 내린다. `lexeme_map`은 `chunk`의 `token_start`~`token_end` 범위로 만든 "토큰 위치 → lexeme" 대응표다.
 - 어느 청크에도 속하지 않는 토큰(예: "God")을 틀리면 문제는 오답 처리하고, 복습에는 추가하지 않는다.
 - 틀린 위치는 같은 자리끼리 비교하지 않고, 순서가 맞는 단어를 최대한 짝지은 뒤 남은 정답 위치로 정한다. 앞 단어 하나가 빠졌다고 뒤의 표현까지 복습으로 돌려보내지 않기 위함이다.
+- 한국어 블록은 공백과 문장부호를 무시하고 텍스트 순서로 비교한다. 모범 번역이나 `accepted_orders` 중 하나와 같으면 정답이다. 영어용 비교 함수는 한글을 지우므로 따로 만든다 (M5c-1)
+- 한국어 블록을 틀리면 `ko_chunks`에 적힌 표현을 복습으로 보낸다. 오류 유형은 어순과 잘못된 단어만 쓴다
+- 짝 맞추기는 처음 이을 때 틀린 영어 표현만 오답으로 기록한다 (M5c-2)
+- 자유롭게 쓴 번역은 규칙 코드로 채점할 수 없으므로 받지 않는다. 채점하지 않는 "내 번역 쓰기"는 나중에 검토한다
 - 오류 유형은 어순, 잘못된 단어, 활용형(예: create/created) 3가지다. 화면 안내에만 쓰고 저장하지 않는다. 빠지거나 더 들어간 단어는 "잘못된 단어"에 속한다. 활용형은 규칙 변화(-s, -ed, -ing)만 구분하며, 불규칙 변화(go/went)는 "잘못된 단어"로 안내한다.
 
 ### SRS 규칙 (Leitner 5박스)
@@ -56,7 +137,9 @@
 - 오답: 박스 1로 이동, `learning`으로 변경, 만기일은 다음 날
 - 복습 큐에는 `learning`만 넣는다. `mastered`와 `known_claimed`는 복습에 내지 않는다. 이 두 상태의 `due_date`는 NOT NULL을 채우기 위한 값일 뿐 사용하지 않는다
 - 날짜는 사용자 기기의 현지 날짜(`YYYY-MM-DD`) 기준
-- 모든 응답은 `review_log`에 추가만 한다 (수정·삭제 없음). 나중에 다른 알고리즘으로 재계산하기 위함
+- 모든 응답은 `review_log`에 추가만 한다 (수정·삭제 없음). 나중에 다른 알고리즘으로 재계산하기 위함. 사용자가 직접 초기화하는 경우만 예외다
+- `deprecated`가 된 표현은 복습에 내지 않고 이력은 남긴다
+- `known_claimed`와 `mastered`를 사용자가 다시 학습하기로 하면 박스 1, 다음 날 만기로 되돌린다. 맞힌 횟수와 틀린 횟수는 유지한다 (M5e)
 
 ### 스트릭 규칙
 
@@ -69,6 +152,8 @@
 - 표현과 구절의 소리는 기기 내장 TTS로 재생한다. 후보 라이브러리는 `expo-speech`(Expo 공식). 음성 파일은 만들거나 내려받지 않는다
 - 이에 따라 MVP에서는 모든 `audio_url`을 비워 둔다(null). 나중에 음성 파일을 쓸 가능성에 대비해 컬럼은 유지한다
 - iOS는 무음 모드에서 TTS 소리가 나지 않으므로 사용자에게 안내한다
+- 표현은 `speech_text`를 읽고, 없으면 `lemma`를 읽는다. `set ~ free`처럼 화면 표시를 그대로 읽을 수 없는 표현 때문이다 (M5a)
+- 설정의 "소리 없이 학습"을 켜면 `warmup`은 철자를 먼저 보여주고 `decode`의 듣기 조건을 없앤다 (M5c-1). 듣고 단어 고르기는 뜻을 보고 영어를 고르는 문제로 바꾸고, 듣고 문장 만들기는 내지 않는다 (M5c-2). 켜지 않아도 듣기 횟수는 버튼을 누를 때 세므로, 소리가 나지 않는 기기에서도 레슨을 마칠 수 있다
 - 기기마다 목소리가 다르다. 사용할 수 있는 영어 음성은 실행 중에 조회하고 음성 ID를 코드에 고정하지 않는다
 
 ### 따라 말하기 규칙 (STT, 선택 기능)
@@ -85,17 +170,19 @@
 
 | ID | 화면 | 요소 |
 |---|---|---|
-| S1 | 온보딩 | 목표 선택, 레벨 자가 선택(3단계), 알림 시간. 회원가입 없음 |
-| S2 | 홈 | 오늘의 레슨 버튼 1개, 복습 대기 개수, 스트릭 |
-| S3 | 경로 | 책 → 장 → 레슨 노드 목록, 완료 표시. 뒤 순서의 레슨을 잠그지 않음 |
-| S4 | 레슨 플레이어 | 상단 진행 바, 4단계 스텝. `warmup` 카드의 영어 철자는 답한 뒤 표시. 중간에 나가면 다음에 처음부터 시작 |
+| S1 | 온보딩 | 목표 선택, 레벨 자가 선택(초급·중급·상급), 알림 시간. 회원가입 없음 |
+| S2 | 홈 | 오늘의 레슨 버튼 1개, 복습 대기 개수, 스트릭. 레슨을 모두 마치면 복습, 복습도 없으면 마친 지 가장 오래된 레슨을 추천(M5e) |
+| S3 | 경로 | 주제 → 레슨 목록. 레슨마다 구절 위치, 등급, 완료 표시. 뒤 순서의 레슨을 잠그지 않음 |
+| S4 | 레슨 플레이어 | 상단 진행 바 하나로 여러 유형의 문제를 잇고, 틀린 문제를 다시 낸 뒤 오늘의 말씀으로 끝냄. 단계 이름은 표시하지 않음. 본문 옆에 번역본 출처(BSB, WEB, 개역한글) 표시. `warmup` 카드의 영어 철자는 답한 뒤 표시. 중간에 나가면 다음에 처음부터 시작 |
 | S5 | 레슨 완료 | XP, 스트릭, 내일 복습할 단어 목록 |
-| S6 | 복습 세션 | 만기 카드 최대 10장. 5장보다 적으면 있는 만큼, 10장을 넘으면 오래 밀린 순으로 10장. 레슨의 warmup 카드를 그대로 사용 |
-| S7 | 설정 | 알림, 레벨, 학습 단어 목록. SLM 모델 다운로드 관리는 M6에서 추가 |
+| S6 | 복습 세션 | 만기 카드 최대 10장. 5장보다 적으면 있는 만큼, 10장을 넘으면 오래 밀린 순으로 10장. 레슨의 warmup 카드를 쓰며, 유형과 관계없이 듣고 뜻 고르기로 냄 |
+| S7 | 설정 | 알림, 레벨, 학습 단어 목록, 출처와 이용 조건(번역본, CEFR-J). "소리 없이 학습"은 M5c, 표현을 상태별로 보고 다시 학습하기와 기록 초기화는 M5e, SLM 모델 다운로드 관리는 M6에서 추가 |
 
-XP는 레슨을 마칠 때마다 10, 복습 세션을 마칠 때마다 5이며 점수와 관계없다. 레슨 점수는 맞힌 문제의 비율(0~100, 반올림)이고 "이미 알아요"로 건너뛴 카드는 빼고 계산한다.
+XP는 레슨을 마칠 때마다 10, 복습 세션을 마칠 때마다 5이며 점수와 관계없다. 레슨 점수는 맞힌 문제의 비율(0~100, 반올림)이며 문제마다 처음 답만 센다. "이미 알아요"로 건너뛴 카드는 빼고 계산한다.
 
-레벨과 목표는 저장만 한다. 레벨은 M6에서 예문 난이도를 정할 때 쓰고, 목표는 학습 내용에 영향을 주지 않는다.
+레벨의 세 단계는 레슨 등급(초급·중급·상급)과 같은 이름을 쓴다. 레슨에는 등급을 표시만 하고, 레벨에 따라 추천 순서를 바꾸지 않는다. 레벨은 예문을 고를 때 쓴다. 검수된 예문을 등급별로 늘리면 레벨에 가까운 것을 고르고, M6에서는 생성 예문의 난이도를 정한다. 지금은 표현마다 예문이 1개라 효과가 없다. 목표는 저장만 하며 학습 내용에 영향을 주지 않는다.
+
+홈의 오늘의 레슨은 주제 순서와 주제 안의 순서로 보았을 때 아직 마치지 않은 첫 레슨이다.
 
 로컬 알림은 `expo-notifications`로 예약한다. Android의 정확한 알람 권한은 요청하지 않으므로 정한 시간보다 최대 1시간 늦을 수 있다(에뮬레이터의 예약 정보로 확인).
 
@@ -112,12 +199,12 @@ XP는 레슨을 마칠 때마다 10, 복습 세션을 마칠 때마다 5이며 �
 
 ```sql
 CREATE TABLE meta (
-  key    TEXT PRIMARY KEY,           -- 'kg_version', 'schema_version'
+  key    TEXT PRIMARY KEY,           -- 'kg_version', 'schema_version', 개발용이면 'unapproved'
   value  TEXT NOT NULL
 );
 
 CREATE TABLE translation (
-  id            TEXT PRIMARY KEY,    -- 'engwebp'
+  id            TEXT PRIMARY KEY,    -- 'engbsb' | 'engwebp' | 'korrv'
   name          TEXT NOT NULL,
   lang          TEXT NOT NULL,
   license_type  TEXT NOT NULL,       -- 'public_domain' | 'licensed'
@@ -136,9 +223,8 @@ CREATE TABLE verse_text (
   verse_id        TEXT NOT NULL REFERENCES verse(id),
   translation_id  TEXT NOT NULL REFERENCES translation(id),
   text            TEXT NOT NULL,
-  tokens_json     TEXT NOT NULL,     -- 문장부호 제외 토큰 배열
+  tokens_json     TEXT,              -- 문장부호 제외 토큰 배열. 영어 본문만 채움
   audio_url       TEXT,
-  ko_gloss        TEXT,              -- 자체 번역
   UNIQUE (verse_id, translation_id)
 );
 
@@ -151,13 +237,14 @@ CREATE TABLE lexeme (                -- KG 노드이자 SRS 단위. ID 불변
   register    TEXT NOT NULL DEFAULT 'everyday',  -- 'everyday' | 'literary' | 'biblical'
   ko_meaning  TEXT NOT NULL,
   audio_url   TEXT,
+  speech_text TEXT,                  -- 소리로 읽을 말. NULL이면 lemma를 읽음
   deprecated  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE lexeme_relation (       -- KG 엣지
   from_id  INTEGER NOT NULL REFERENCES lexeme(id),
   to_id    INTEGER NOT NULL REFERENCES lexeme(id),
-  type     TEXT NOT NULL,            -- 'everyday_equivalent' | 'synonym' | 'collocation' | 'grammar_pattern' | 'confusable'
+  type     TEXT NOT NULL,            -- 'everyday_equivalent' | 'synonym' | 'collocation' | 'grammar_pattern' | 'confusable' | 'modern_idiom' | 'topic_extension'
   PRIMARY KEY (from_id, to_id, type)
 );
 
@@ -178,24 +265,54 @@ CREATE TABLE usage_example (         -- 검수된 현대 예문. SLM 폴백용
   text        TEXT NOT NULL,
   ko_gloss    TEXT NOT NULL,
   audio_url   TEXT,
+  level       INTEGER,               -- 1 초급 | 2 중급 | 3 상급. NULL이면 구분 없음
   source      TEXT NOT NULL,         -- 'human' | 'llm'
   status      TEXT NOT NULL DEFAULT 'draft'  -- 'draft' | 'reviewed' | 'published'
 );
 
+CREATE TABLE path (                  -- 주제 묶음
+  id        TEXT PRIMARY KEY,
+  title_ko  TEXT NOT NULL,
+  seq       INTEGER NOT NULL UNIQUE  -- 화면에 나오는 순서. id의 글자 순서로 정렬하지 않는다
+);
+
 CREATE TABLE lesson (
-  id              TEXT PRIMARY KEY,  -- 'gen-001-01'
-  translation_id  TEXT NOT NULL REFERENCES translation(id),
-  path_id         TEXT NOT NULL,
-  seq             INTEGER NOT NULL,
-  title_ko        TEXT NOT NULL,
-  est_seconds     INTEGER
+  id           TEXT PRIMARY KEY,     -- 'gen-001-01'
+  path_id      TEXT NOT NULL REFERENCES path(id),
+  seq          INTEGER NOT NULL,     -- 주제 안의 순서
+  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급. 구간 기준
+  title_ko     TEXT NOT NULL,
+  est_seconds  INTEGER
 );
 
 CREATE TABLE lesson_verse (
-  lesson_id  TEXT NOT NULL REFERENCES lesson(id),
-  verse_id   TEXT NOT NULL REFERENCES verse(id),
-  seq        INTEGER NOT NULL,
+  lesson_id       TEXT NOT NULL REFERENCES lesson(id),
+  verse_id        TEXT NOT NULL REFERENCES verse(id),
+  seq             INTEGER NOT NULL,
+  translation_id  TEXT NOT NULL REFERENCES translation(id),  -- 'engbsb' | 'engwebp'
+  token_start     INTEGER NOT NULL,  -- 구간 시작. 절 전체 기준 위치
+  token_end       INTEGER NOT NULL,  -- 포함 범위
+  excerpt_ko      TEXT NOT NULL,     -- 구간의 자체 해석
+  ko_note         TEXT,              -- 영어와 개역한글이 어긋날 때의 보충 설명
   PRIMARY KEY (lesson_id, verse_id)
+);
+
+CREATE TABLE verse_meta (            -- 절 전체 기준의 난이도
+  verse_id        TEXT NOT NULL REFERENCES verse(id),
+  translation_id  TEXT NOT NULL REFERENCES translation(id),
+  auto_level      INTEGER,           -- 규칙으로 계산한 등급. 범위 밖이면 NULL
+  level_override  INTEGER,           -- 사람이 조정한 등급. 있으면 이 값이 우선
+  word_count      INTEGER NOT NULL,
+  is_complete     INTEGER NOT NULL,  -- 마침표·물음표·느낌표로 끝나는가
+  PRIMARY KEY (verse_id, translation_id)
+);
+
+CREATE TABLE verse_tag (
+  verse_id  TEXT NOT NULL REFERENCES verse(id),
+  tag       TEXT NOT NULL,           -- 'famous' | 'idiom_source' | 'famous_chapter'
+  source    TEXT NOT NULL,           -- 'bg2025' | 'curated' 등
+  rank      INTEGER,
+  PRIMARY KEY (verse_id, tag, source)
 );
 
 CREATE TABLE lesson_step (
@@ -206,6 +323,10 @@ CREATE TABLE lesson_step (
   payload_json  TEXT NOT NULL
 );
 ```
+
+`content.db`에는 레슨에 쓰는 절만 넣는다. 성경 전체의 난이도 분류 결과는 앱에 넣지 않고 `content/analysis/`에 파일로 둔다. 앱 크기와 업데이트 용량을 줄이기 위함이다.
+
+`modern_idiom`은 구절 표현과 거기서 나온 현대 관용구(`go with him two miles` → `go the extra mile`)를 잇는다. `topic_extension`은 구절 어휘와 성경에 없는 현대 어휘(`journey` → `airport`)를 잇는다. 이어진 어휘도 `lexeme`으로 등록하며 ID 불변 규칙이 똑같이 적용된다.
 
 `lesson_step.payload_json`을 JSON으로 두는 이유: 스텝 유형마다 구조가 다르고 MVP 동안 자주 바뀐다. 유형별 테이블로 만들면 실험할 때마다 마이그레이션이 필요하다. 대신 TypeScript에서 유형별 타입을 정의하고 로드 시 검증한다.
 
@@ -235,7 +356,7 @@ CREATE TABLE review_log (            -- 추가 전용
   id           INTEGER PRIMARY KEY,
   lexeme_id    INTEGER NOT NULL,
   lesson_id    TEXT,                 -- 복습이면 NULL
-  step_type    TEXT NOT NULL,        -- lesson_step.type 또는 'review'
+  step_type    TEXT NOT NULL,        -- lesson_step.type, 'retry'(다시 풀기), 'review'
   result       TEXT NOT NULL,        -- 'correct' | 'wrong' | 'skipped_known'
   response_ms  INTEGER,
   created_at   TEXT NOT NULL
@@ -266,122 +387,142 @@ CREATE TABLE app_state (             -- 학습 기록이 아닌 앱의 상태
   key    TEXT PRIMARY KEY,           -- 'kg_last_check'
   value  TEXT NOT NULL
 );
+
+CREATE TABLE lesson_event (          -- M5e. 추가 전용. 완주 시간과 이탈 단계를 봄
+  id          INTEGER PRIMARY KEY,
+  lesson_id   TEXT NOT NULL,
+  session_id  TEXT NOT NULL,         -- 레슨을 한 번 여는 동안 같은 값
+  event       TEXT NOT NULL,         -- 'started' | 'step' | 'exited' | 'completed'
+  step_type   TEXT,
+  created_at  TEXT NOT NULL
+);
 ```
+
+`user.db`의 스키마 버전은 `PRAGMA user_version`으로 관리한다. 배포한 마이그레이션은 고치지 않고 뒤에 추가한다. "소리 없이 학습" 설정과 `lesson_event`는 해당 마일스톤에서 마이그레이션으로 넣는다.
 
 ---
 
 ## 5. 레슨 원본 형식
 
-`content/lessons/*.json`에 레슨당 파일 하나. `tools/build-content.ts`가 이를 읽어 `content.db`를 만든다.
-아래가 첫 레슨의 실제 데이터다. CEFR 값은 예시이며 CEFR-J Wordlist로 검증해야 한다.
+`content/lessons/*.json`에 레슨당 파일 하나. 주제의 이름과 순서는 `content/paths.json`에 둔다. `tools/build-content.ts`가 이를 읽어 `content.db`를 만든다.
+
+- `tokens`와 청크의 토큰 위치는 **절 전체 기준**으로 적는다. 구간 레슨이어도 기준을 바꾸지 않는다
+- `text`와 `krv`는 원본 데이터의 해당 절과 완전히 같아야 한다
+- `excerpt`는 반드시 적는다. 절 전체를 쓰면 처음부터 끝까지의 범위를 적는다
+- 오디오는 TTS로 재생하므로 `audio_url`은 비워 둔다
+- `transfer.extension_lemmas`(구절에 없는 현대 어휘 보충)는 넣지 않는다. 회화와 함께 나중에 정한다
+- 표현의 `speech_text`는 `lemma`를 그대로 읽을 수 없을 때만 적는다. `lemma`에 `~`가 있으면 반드시 적는다
+- `warmup` 카드의 `mode`는 `audio_to_meaning`이나 `audio_to_word`다. 어느 쪽이든 `choices_ko`를 적는다. 복습이 이 보기를 쓰기 때문이다. `audio_to_word`의 영어 보기는 `choices_en`에 적고, 없으면 빌드가 다른 표현에서 3개를 고른다
+- `assemble`의 `translate_ko`와 `word_bank`는 반드시 적고 `cloze`와 `listen_build`는 필요할 때 적는다. `listen_build`에 `distractors`가 없으면 `word_bank`의 것을 쓴다
+- `translate_ko`의 `accepted_orders`는 허용할 다른 어순을 블록 번호로 적는다. `ko_chunks`는 블록 범위가 어느 표현에 해당하는지 적는다
+- `decode`의 `gloss_hidden_by_default`는 쓰지 않는다. 구간 해석과 개역한글을 그 단계에서 보여주지 않기 때문이다
+- `review`에는 검수와 승인 기록을 적는다. 승인자는 실명 대신 `owner`로 적는다. 저장소가 공개이기 때문이다. `content_sha256`은 `review`를 뺀 레슨 내용의 해시이며, 승인 뒤에 내용이 바뀐 것을 찾는다. 이 기록은 `content.db`에 넣지 않는다
+
+아래는 구간 + 관용구 레슨의 예시다(마 5:13). 예문은 검수 전 초안이며 CEFR 값은 CEFR-J로 검증해야 한다.
 
 ```json
 {
   "lesson": {
-    "id": "gen-001-01",
-    "translation_id": "engwebp",
-    "path_id": "genesis-1",
-    "seq": 1,
-    "title_ko": "맨 처음에",
+    "id": "matt-005-13",
+    "path_id": "love-wisdom",
+    "seq": 2,
+    "level": 1,
+    "title_ko": "세상의 소금",
     "est_seconds": 240
   },
   "verses": [
     {
-      "verse_id": "Gen.1.1",
-      "text": "In the beginning, God created the heavens and the earth.",
-      "tokens": ["In", "the", "beginning", "God", "created", "the", "heavens", "and", "the", "earth"],
-      "ko_gloss": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
+      "verse_id": "Matt.5.13",
+      "translation_id": "engbsb",
+      "text": "You are the salt of the earth. But if the salt loses its savor, how can it be made salty again? It is no longer good for anything, except to be thrown out and trampled by men.",
+      "tokens": ["You", "are", "the", "salt", "of", "the", "earth", "But", "..."],
+      "excerpt": { "token_start": 0, "token_end": 6 },
+      "excerpt_ko": "너희는 세상의 소금이다.",
+      "krv": "너희는 세상의 소금이니 소금이 만일 그 맛을 잃으면 무엇으로 짜게 하리요 후에는 아무 쓸데 없어 다만 밖에 버리워 사람에게 밟힐 뿐이니라",
       "audio_url": null
     }
   ],
   "lexemes": [
-    { "lemma": "in the beginning", "kind": "chunk", "cefr": "A2", "register": "everyday", "ko_meaning": "처음에, 초기에" },
-    { "lemma": "create", "kind": "word", "pos": "verb", "cefr": "A2", "register": "everyday", "ko_meaning": "창조하다, 만들어 내다" },
-    { "lemma": "the heavens", "kind": "chunk", "cefr": "B1", "register": "literary", "ko_meaning": "하늘 (문어적 표현)" },
+    { "lemma": "salt", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "소금" },
     { "lemma": "earth", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "땅, 지구" },
-    { "lemma": "the sky", "kind": "chunk", "cefr": "A1", "register": "everyday", "ko_meaning": "하늘" }
+    { "lemma": "the salt of the earth", "kind": "idiom", "register": "everyday", "ko_meaning": "선량하고 믿음직한 사람" }
   ],
   "relations": [
-    { "from": "the heavens", "to": "the sky", "type": "everyday_equivalent" }
+    { "from": "salt", "to": "the salt of the earth", "type": "modern_idiom" }
   ],
   "chunks": [
-    { "lemma": "in the beginning", "surface": "In the beginning", "token_start": 0, "token_end": 2 },
-    { "lemma": "create", "surface": "created", "token_start": 4, "token_end": 4 },
-    { "lemma": "the heavens", "surface": "the heavens", "token_start": 5, "token_end": 6,
-      "note_ko": "일상 회화에서는 the sky라고 합니다. heavens(복수)는 시·성경·연설에서 쓰는 표현입니다." },
-    { "lemma": "earth", "surface": "the earth", "token_start": 8, "token_end": 9 }
+    { "lemma": "the salt of the earth", "surface": "the salt of the earth", "token_start": 2, "token_end": 6,
+      "note_ko": "오늘날에는 꾸밈없고 선량한 사람을 칭찬할 때 씁니다." }
   ],
   "usage_examples": [
     {
-      "lemma": "in the beginning",
-      "text": "In the beginning, I didn't like my new job, but now I love it.",
-      "ko_gloss": "처음에는 새 직장이 마음에 안 들었는데, 지금은 정말 좋아요.",
+      "lemma": "the salt of the earth",
+      "text": "My grandparents are the salt of the earth.",
+      "ko_gloss": "우리 조부모님은 정말 선량한 분들이에요.",
       "source": "human",
-      "status": "published"
+      "status": "draft"
     }
   ],
   "steps": [
-    {
-      "type": "warmup",
-      "payload": {
-        "allow_skip_known": true,
-        "cards": [
-          { "lemma": "in the beginning", "mode": "audio_to_meaning", "choices_ko": ["처음에, 초기에", "결국에는", "그 사이에", "갑자기"], "answer_index": 0 },
-          { "lemma": "create", "mode": "audio_to_meaning", "choices_ko": ["창조하다, 만들어 내다", "파괴하다", "발견하다", "나누다"], "answer_index": 0 },
-          { "lemma": "the heavens", "mode": "audio_to_meaning", "choices_ko": ["하늘 (문어적 표현)", "바다", "무거운 것", "천사들"], "answer_index": 0 },
-          { "lemma": "earth", "mode": "audio_to_meaning", "choices_ko": ["땅, 지구", "귀", "동쪽", "초기"], "answer_index": 0 }
-        ]
-      }
-    },
-    {
-      "type": "decode",
-      "payload": { "verse_id": "Gen.1.1", "gloss_hidden_by_default": true, "min_listens": 1 }
-    },
-    {
-      "type": "assemble",
-      "payload": {
-        "tasks": [
-          {
-            "mode": "word_bank",
-            "prompt_ko": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
-            "verse_id": "Gen.1.1",
-            "distractors": ["made", "sky", "world"]
-          },
-          {
-            "mode": "cloze",
-            "text_with_blank": "In the beginning, God ____ the heavens and the earth.",
-            "target_lemma": "create",
-            "choices": ["created", "create", "creating", "creates"],
-            "answer_index": 0
-          }
-        ]
-      }
-    },
-    {
-      "type": "transfer",
-      "payload": {
-        "target_lemma": "in the beginning",
-        "check": {
-          "mode": "cloze",
-          "text_with_blank": "____ ____ ____, the class was hard, but it got easier.",
-          "answer_tokens": ["In", "the", "beginning"]
-        }
-      }
-    }
-  ]
+    { "type": "warmup", "payload": { "allow_skip_known": true, "match": true, "cards": [
+      { "lemma": "salt", "mode": "audio_to_meaning", "choices_ko": ["소금", "설탕", "모래", "물"], "answer_index": 0 },
+      { "lemma": "earth", "mode": "audio_to_word", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "choices_en": ["earth", "ear", "east", "heart"], "answer_index": 0 },
+      { "lemma": "the salt of the earth", "mode": "audio_to_meaning", "choices_ko": ["선량하고 믿음직한 사람", "부유하고 유명한 사람", "게으르고 무책임한 사람", "엄격하고 차가운 사람"], "answer_index": 0 }
+    ] } },
+    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1 } },
+    { "type": "assemble", "payload": { "tasks": [
+      { "mode": "cloze", "text_with_blank": "You are the ____ of the earth.", "target_lemma": "salt", "choices": ["salt", "salty", "salted", "saltier"], "answer_index": 0 },
+      { "mode": "translate_ko", "verse_id": "Matt.5.13",
+        "blocks": ["너희는", "세상의", "소금이다"], "distractors": ["바다의", "설탕이다"],
+        "ko_chunks": [{ "lemma": "the salt of the earth", "block_start": 1, "block_end": 2 }] },
+      { "mode": "listen_build", "verse_id": "Matt.5.13" },
+      { "mode": "word_bank", "verse_id": "Matt.5.13", "distractors": ["sugar", "sea", "is"] }
+    ] } },
+    { "type": "transfer", "payload": { "target_lemma": "the salt of the earth", "idiom": true, "check": {
+      "mode": "cloze",
+      "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
+      "answer_tokens": ["the", "salt", "of", "the", "earth"]
+    } } }
+  ],
+  "review": {
+    "checklist_version": 1,
+    "content_sha256": "(review를 뺀 내용의 해시)",
+    "ai": { "reviewed_at": "2027-01-10" },
+    "approval": { "reviewer": "owner", "approved_at": "2027-01-11" }
+  }
 }
 ```
+
+`word_bank`의 한글 제시문은 학습자가 `translate_ko`에서 완성한 번역이다. 그 문제가 생기기 전(M5c-1 전)이나 번역을 틀린 경우에는 `excerpt_ko`를 쓴다. 같은 문장을 두 번 적으면 한쪽만 고치는 실수가 생기므로 `prompt_ko`는 없앤다.
+
+### 원본 데이터
+
+| 파일 | 출처 | 저장소에 포함 |
+|---|---|---|
+| `vref.txt`, `eng-engbsb.txt`, `eng-engwebp.txt` | github.com/BibleNLP/ebible | 포함하지 않음 |
+| `kor-korean.osis.xml` (개역한글판) | github.com/seven1m/open-bibles | **포함하지 않음** (해외 저작권 미확인) |
+| `cefrj-vocabulary-profile-1.5.csv` | github.com/openlanguageprofiles/olp-en-cefrj | 포함하지 않음 |
+
+- `content/source/`에 내려받는 스크립트와 파일의 해시만 저장소에 둔다. 해시가 다르면 중단해, 원본이 바뀐 줄 모르고 대조하는 일을 막는다
+- 절 좌표는 USFM(`GEN 1:1`)이므로 OSIS(`Gen.1.1`)로 바꾼다. `<range>`로 표시된 줄은 앞 절에 합쳐진 절이므로 건너뛴다
+- 세 본문이 모두 있는 절만 쓴다. 절 구분이 다르다고 의심되면 검수 대상으로 표시한다
 
 ### 빌드 스크립트가 할 일
 
 1. 원본 JSON은 lexeme을 **lemma 문자열**로 참조한다. 빌드 시 `content/lexeme-ids.json`에서 ID를 찾아 치환한다.
 2. 대장에 없는 lemma는 새 ID(현재 최댓값 + 1)를 발급해 대장에 추가한다. 기존 ID는 절대 바꾸지 않는다.
 3. 선택지 순서는 앱에서 런타임에 섞는다. 원본에서는 정답을 0번에 둔다.
-4. 검증: 토큰 범위가 문장 길이 안인지, `chunk.surface`가 해당 토큰과 일치하는지, 모든 lemma 참조가 해소되는지, 레슨당 warmup 카드가 3~5개인지, `transfer` 표현이 `biblical`이 아니고 검수된(`published`) 예문이 있는지, 문제에 나오는 모든 표현에 복습에서 쓸 warmup 카드가 있는지. 하나라도 실패하면 빌드를 중단한다.
+4. 검증: 토큰 범위가 문장 길이 안인지, `chunk.surface`가 해당 토큰과 일치하는지, 모든 lemma 참조가 해소되는지, 레슨당 warmup 카드가 2~5개인지, `transfer` 표현이 `biblical`이 아니고 검수된(`published`) 예문이 있는지, 문제에 나오는 모든 표현에 복습에서 쓸 warmup 카드가 있는지. 하나라도 실패하면 빌드를 중단한다.
+   - 추가 검증(M5a): 영어 번역본이 `engbsb`나 `engwebp`인지, `text`와 `krv`가 원본 데이터와 완전히 같은지, 구간 범위가 토큰 길이 안인지, `excerpt_ko`가 있는지, 조립 문제에 쓰는 청크가 모두 구간 안에 있는지, `level`이 1~3인지, `path_id`가 `paths.json`에 있는지, 예문이 모두 `published`인지
+   - 문제 검증(M5a): 네 단계가 순서대로 한 번씩 있는지, 오답 보기가 3개 이상이고 겹치지 않는지, 정답 보기가 `ko_meaning`과 같은지, 뜻과 보기에 꼬리표가 없는지, `synonym`이나 `everyday_equivalent`로 이은 표현이 오답 보기나 오답 블록에 없는지, `~`가 든 표현에 `speech_text`가 있는지
+   - 새 유형 검증(M5a): `translate_ko`와 `word_bank`가 절마다 하나씩 있고 `translate_ko`가 앞에 있는지, 한국어 블록을 이으면 공백과 문장부호를 빼고 `excerpt_ko`와 같은지, 오답 블록이 정답 블록과 겹치지 않는지, `accepted_orders`가 모든 블록을 한 번씩 쓰는지, `ko_chunks`의 범위와 표현이 맞는지, `match`를 쓴 레슨에 표현이 3개 이상인지, 영어 보기에 정답이나 동의 관계로 등록된 표현이 겹치지 않는지
+   - 등록하지 않은 동의어는 빌드가 찾지 못한다. 검수 체크리스트로 확인한다
+   - 승인 검증(M5a): 최종 승인이 없거나 해시가 다르면 빌드를 중단한다. 개발용 명령만 이 검사와 `published` 검사를 건너뛰고, 만든 DB의 `meta`에 `unapproved`를 적는다. 배포용 빌드는 항상 검사한다
 5. `meta` 테이블에 `kg_version`, `schema_version`을 기록한다. `kg_version`과 번역본 정보는 `content/meta.json`에서 읽고, `schema_version`은 `tools/content/schema.ts`에 둔다.
-6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시한다.
+6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시하고, 표현의 정의를 `content/retired-lexemes.json`으로 옮긴다. 빌드는 이 표현을 `deprecated = 1`로 `content.db`에 넣는다. 빠뜨리면 그 표현을 배운 사용자의 앱이 새 콘텐츠를 거부하므로(6절 스모크 테스트) 빌드를 중단한다. (M5a. **지금 빌드는 넣지 않는다**)
 7. 구절이 2개 이상인 레슨은 청크마다 `verse_id`를 적는다. 토큰 위치가 어느 구절의 것인지 구분해야 하기 때문이다.
-8. 결과물은 `assets/content.db`다. 원본에서 다시 만들 수 있으므로 git에 넣지 않는다.
+8. 레슨 ID는 `content/lesson-ids.json` 대장에 기록한다. 대장에 있는 레슨이 사라지면 빌드를 중단하고, 의도한 삭제는 `deprecated: true`로 표시한다. 사용자의 완료 기록이 레슨 ID를 참조하기 때문이다. (M5a)
+9. 결과물은 `assets/content.db`다. 원본에서 다시 만들 수 있으므로 git에 넣지 않는다.
 
 원본에서 ID 대신 lemma를 쓰는 이유: 사람이 편집하기 쉽고, ID 발급을 스크립트 한 곳에서만 하므로 ID 충돌이나 재사용 실수가 생기지 않는다.
 
@@ -400,7 +541,7 @@ CREATE TABLE app_state (             -- 학습 기록이 아닌 앱의 상태
 {
   "kg": {
     "version": 12,
-    "schema_version": 1,
+    "schema_version": 2,
     "min_app_version": "1.0.0",
     "url": "https://cdn.example.com/kg/content-v12.db",
     "sha256": "...",
@@ -432,6 +573,8 @@ KG의 세부 규칙:
 - 앱에 든 것과 받은 것 중 새로운 쪽을 쓴다. 받은 파일이 손상되었으면 앱에 든 것으로 돌아간다.
 - 네트워크 오류면 다음 실행 때 다시 시도한다. 검사에서 거부된 파일은 그날 다시 받지 않는다.
 - 배포 파일은 `npm run build:release`로 만든다. 배포할 때마다 `content/meta.json`의 `kg_version`을 올리고, DB를 먼저, `manifest.json`을 나중에 올린다.
+- 콘텐츠를 바꿔 레슨이 없어져도 완료 기록은 지우지 않는다. 오늘의 레슨은 새 목록에서 계산한다.
+- GitHub Releases의 파일은 하나가 2GiB 미만이어야 한다(공식 문서, 2027-01-01 확인).
 
 스모크 테스트:
 - KG: DB가 열리는지, `meta.schema_version`이 앱과 호환되는지, 주요 테이블 행 수가 0보다 큰지, `kg_version`이 매니페스트와 같은지, 사용자가 학습한 표현의 ID가 모두 있는지
@@ -459,10 +602,12 @@ interface ExampleRequest {
 ```
 
 구현은 두 가지다.
-- `FallbackGenerator`: `usage_example`에서 `status = 'published'`인 예문을 반환. M2부터 사용
-- `SlmGenerator`: SLM으로 생성 후 검증 게이트 통과 시 반환, 2회 실패 시 `FallbackGenerator`에 위임. M5에서 구현
+- `FallbackGenerator`: `usage_example`에서 `status = 'published'`인 예문을 반환. M3부터 사용
+- `SlmGenerator`: SLM으로 생성 후 검증 게이트 통과 시 반환, 2회 실패 시 `FallbackGenerator`에 위임. M6에서 구현
 
 레슨 플레이어는 인터페이스만 알고 구현체를 모른다. SLM 유무와 관계없이 같은 코드로 동작하게 하기 위함이다.
+
+생성 예문에는 "AI 생성"을 표시하고, 사용자가 숨길 수 있게 한다(M6). `Example`에 출처를 더하되 플레이어는 값만 표시한다. 확인 문제는 생성하지 않고 레슨 원본의 것만 쓴다.
 
 ### KG 조회
 
@@ -517,20 +662,157 @@ interface ExampleRequest {
 - 착수 전 스토어 정책 확인 결과 보고
 - **완료 기준**: KG 버전 교체 후에도 학습 기록 유지, 해시 불일치·다운로드 중단·스모크 테스트 실패 시 기존 버전 유지
 
+### M5a. 번역본 데이터와 새 레슨 형식
+- 원본 데이터(BSB, WEB, 개역한글)를 내려받아 대조하는 도구, 4.1절의 새 구조(`schema_version` 2), 5절의 새 형식과 검증 규칙
+- `gen-001-01`을 새 형식으로 바꿔 절 전체 레슨으로 쓰고, 구간 레슨 1개(마 5:13)를 추가한다. 기존 표현 ID는 그대로 둔다. `the heavens`의 뜻에서 꼬리표를 빼고 오답 블록 `made`, `sky`를 바꾼다
+- 5절의 문제·승인 검증, 레슨 ID 대장, 폐기 표현 파일, 개발용 빌드 명령, `speech_text`와 예문의 `level` 칸
+- 2절의 새 문제 유형을 원본에 적고 검증한다. 앱은 화면이 생길 때까지 모르는 `assemble` 문제를 건너뛰고, 표현 카드는 모두 듣고 뜻 고르기로 낸다
+- 앱이 계속 동작하도록 레슨을 읽는 쿼리를 함께 맞춘다. 화면 추가는 M5c에서 한다
+- **완료 기준**: 본문을 한 글자 바꾼 레슨은 빌드가 실패하는 테스트 통과, 두 레슨 모두 완주, 기존 표현 ID와 학습 기록 유지, 새 검증마다 실패하는 테스트, 폐기한 표현을 배운 사용자도 새 콘텐츠를 설치하는 테스트
+
+### M5b. 난이도 분류 도구
+- `tools/grade-verses.ts`와 등급 판정 순수 함수. 9절의 난이도 규칙을 상수 파일 한 곳에 둔다
+- 단어의 원형을 찾는 라이브러리 후보를 조사해 승인받은 뒤 설치한다
+- **완료 기준**: 등급 경계값, 고유명사 제외, 축약형, 목록 밖 단어(초급 포함) 처리의 단위 테스트 통과. `content/analysis/famous-verses.csv`의 등급과 비교해 보고 (**이 파일을 아직 받지 못함**)
+
+### M5c. 레슨 플레이어 변경
+
+두 단계로 나누고, 각 단계의 완료 기준을 채우면 멈추고 확인을 받는다.
+
+**M5c-1. 한국어 번역과 오늘의 말씀**
+- 2단계에서 절 전체를 보여주고 구간을 강조. 해석 보기는 없애고 번역본 출처를 표시
+- 한국어로 번역하기와 한국어 채점 함수. 영어로 완성하기는 내가 완성한 번역을 제시문으로 씀
+- 틀린 문제 다시 풀기, 오늘의 말씀 화면
+- 4단계는 관용구 레슨이면 관용구와 뜻을 먼저 표시
+- "소리 없이 학습" 설정, 조립 지시문, 답한 뒤의 쓰임새 표시
+- 착수 전 Q-30(응답 반영 시점), Q-34(듣기 범위)를 정한다
+- **완료 기준**: 한국어 채점의 단위 테스트 통과(다른 어순, 오답 블록, 문장부호). 절 전체, 구간, 관용구 레슨을 각각 오늘의 말씀까지 완주. 일부러 틀린 문제가 다시 나오고 점수와 복습에는 처음 답만 반영됨. "소리 없이 학습"을 켜고 듣기를 누르지 않은 채 완주
+
+**M5c-2. 나머지 문제 유형**
+- 짝 맞추기, 듣고 단어 고르기, 듣고 문장 만들기. "소리 없이 학습"일 때의 대체
+- 착수 전 Q-51(짝 맞추기의 점수 계산)을 정한다
+- **완료 기준**: 세 유형을 모두 쓴 레슨 완주, 짝 맞추기 기록의 단위 테스트 통과, "소리 없이 학습"을 켜고 완주. 첫 레슨의 완주 시간을 재어 보고하고 문제 수를 조절
+
+### M5d. 경로와 설정 화면 변경
+- 경로를 주제별로 묶고 등급 표시, 온보딩과 설정의 "고급"을 "상급"으로 통일, 설정에 출처와 이용 조건 표시
+- **완료 기준**: 주제가 `path.seq` 순서로 나오고, 홈의 오늘의 레슨과 경로의 다음 레슨이 같음
+
+### M5e. 기록과 표현 관리
+- 표현을 상태별로 보고 다시 학습하기, 기록 초기화, `lesson_event`, 모두 마친 뒤의 레슨 추천
+- 레슨이 없어진 콘텐츠와 `deprecated` 표현의 테스트
+- 착수 전 Q-31~33, Q-39, Q-45~48을 정한다. 기록 내보내기, 날짜 변경 처리, 알림 생략, XP 제한은 그 결과에 따른다
+- **완료 기준**: 모든 레슨을 마친 뒤 재학습으로 스트릭이 이어짐, 익힌 표현을 되돌리면 다음 날 복습에 나옴, 레슨이 없어져도 완료 기록 유지
+
 ### M6. 온디바이스 SLM
 - 런타임 라이브러리 후보 조사 후 비교안 제시 (유지보수 상태, Expo 개발 빌드 호환, 지원 모델 형식)
 - SLM 다운로드(6절)와 설정 화면의 관리 항목(S7)
-- 검증 게이트, `SlmGenerator`
+- 검증 게이트, `SlmGenerator`, "AI 생성" 표시와 예문 숨기기
 - **완료 기준**: 실기기에서 예문 생성, 게이트 통과율과 생성 시간 측정값 보고, 모델 없는 상태에서도 레슨 완주
 
+### M7. 출시 준비
+- 착수 전 Q-16, Q-36~38을 정한다. 따라 말하기(M4b)를 할지도 정한다
+- 개인정보 처리방침 게시, 접근성 확인, 매니페스트 서명 검증(선택. 라이브러리 승인 필요)
+- **완료 기준**: Android와 iOS 실기기에서 네트워크 없이 레슨과 복습 완주, 시험 레슨 10개의 완주 시간 중앙값 3~5분, iOS의 무음 모드 안내 확인, 앱에 든 `content.db`에 `unapproved`가 없음, 시험 결과가 Q-37의 기준을 넘음
+
 ### MVP 범위 밖
-- 회원가입, 서버 동기화, 결제, 자유 대화 기능, 다른 번역본, 리더보드
+- 회화 학습(문장 틀, 회화 기능 태그, 박스별 복습 유형, 현대 어휘 보충): 첫 10개 검수 후, 50개로 늘리기 전에 다시 정한다
+- 회원가입, 서버 동기화, 결제, 자유 대화 기능, BSB·WEB·개역한글 이외의 번역본, 리더보드
 
 ---
 
-## 9. 콘텐츠 작업 (개발과 병행, 사람이 진행)
+## 9. 콘텐츠 작업 (개발과 병행, AI 1차 검수와 본인 승인)
 
-- 첫 경로 30레슨 선정과 원본 JSON 작성
-- lexeme의 CEFR 값을 CEFR-J Wordlist로 검증
-- 한글 해석 자체 번역
-- TTS로 재생한 표현과 구절을 직접 들어 보고 발음이 어색한 항목 기록
+### 구절 선정 방법
+
+인용되는 유명 구절과 관용 표현의 출처 구절에서 고른다. 난이도 분류에서 자동으로 뽑은 일반 구절은 MVP에 쓰지 않는다.
+
+1. **탈락 조건** — 하나라도 해당하면 제외한다
+   - 구간이 4~14단어의 자연스러운 말이 아니다
+   - 일상에서 쓸 표현이나 문장 틀이 하나도 없다
+   - 잘라 내면 원래 뜻이 달라진다
+2. **점수** — 항목마다 0~2점, 8점 만점
+   - 표현을 오늘도 쓰는가 (2배로 계산)
+   - 한국인에게 익숙한가
+   - 문장이 쉬운가
+3. **묶기** — 위로, 지혜, 사랑 같은 주제로 5개씩 묶고 쉬운 것부터 놓는다. 유명 구절과 관용구를 따로 나누지 않는다
+
+관용 표현은 본문에 그대로 있는 것(`the salt of the earth`)을 먼저 쓴다. 본문과 형태가 다른 것(`go with him two miles` → `go the extra mile`)은 `modern_idiom` 관계로 이어 나중에 쓴다.
+
+### 첫 10개
+
+구간은 모두 BSB다. 주제 안의 순서는 짧고 쉬운 것부터이며, 등급은 M5b의 도구로 다시 확인한다. 위의 점수는 아직 매기지 않고 배치를 먼저 정했다.
+
+**위로와 용기** (`comfort-courage`, 첫 번째 주제)
+
+| 순서 | 구절 | 구간 | 배울 표현 |
+|---|---|---|---|
+| 1 | 창 1:1 | In the beginning, God created the heavens and the earth. (절 전체, 기존 `gen-001-01`) | in the beginning |
+| 2 | 마 6:34 | do not worry about tomorrow | worry about |
+| 3 | 마 7:7 | Ask, and it will be given to you | ask, give |
+| 4 | 창 1:3 | And God said, “Let there be light,” and there was light. (절 전체) | light, let |
+| 5 | 빌 4:13 | I can do all things through Christ who gives me strength (절 전체) | give ~ strength |
+| 6 | 욥 19:20 | I have escaped by the skin of my teeth | by the skin of one's teeth |
+
+**사랑과 지혜** (`love-wisdom`, 두 번째 주제)
+
+| 순서 | 구절 | 구간 | 배울 표현 |
+|---|---|---|---|
+| 1 | 고전 13:4 | Love is patient, love is kind | patient, kind |
+| 2 | 마 5:13 | You are the salt of the earth | the salt of the earth |
+| 3 | 요 8:32 | the truth will set you free | set ~ free |
+| 4 | 행 20:35 | It is more blessed to give than to receive | receive, give |
+| 5 | 마 7:12 | do to others as you would have them do to you | do to others |
+
+문장 틀(명령문 + and, more A than B, there is)은 회화를 나중으로 미루면서 배울 표현에서 뺐다. 대신 넣은 `ask`, `give`, `light`, `let`, `receive`는 CEFR-J A1~A2라 배울 것이 적다. 창 1:3이 가장 약하므로 시험해 보고 약하면 다른 구절로 바꾼다.
+
+`gen-001-01`은 새 형식으로 바꿔 유지하며, 첫 10개에 더해 모두 11개다. `content/drafts/`의 창세기 초안 중 1:3은 BSB 본문으로 다시 쓰고, 1:2, 1:4, 1:5는 보류한다.
+
+### 규모
+
+| 단계 | 내용 | 레슨 수 | 상태 |
+|---|---|---|---|
+| 시험 | 위의 10개와 기존 창 1:1. 형식과 검수 시간을 확인 | 10 | 확정 |
+| MVP | 유명 구절 + 관용 표현 | 50~100 | 제안 |
+| 1차 확장 | 나머지 유명 구절 | 200~300 | 제안 |
+| 2차 확장 | 유명한 장 전체 (시 23편, 고전 13장 등) | +300~500 | 제안 |
+
+### 난이도 규칙
+
+| 등급 | 길이 | 어휘 | 기타 |
+|---|---|---|---|
+| 1 초급 | 4~14단어 | A2 초과 1개 이하, B2 이상 0개 | 옛말 0개, 종속 접속사 2개 이하 |
+| 2 중급 | ~22단어 | B2 이상(목록에 없는 단어 포함) 1개 이하 | 옛말 1개 이하 |
+| 3 상급 | ~32단어 | 목록에 없는 단어 2개 이하, B2 이상 4개 이하 | |
+| 범위 밖 | 4단어 미만 또는 위 조건 밖 | | 고유명사 4개 이상 |
+
+- 어휘 수준은 CEFR-J Vocabulary Profile 1.5를 따른다. 고유명사는 빼고 계산하며 `God`, `Lord`, `n't` 축약형은 A1로 본다
+- CEFR-J 목록에 없는 단어는 초급에서도 B2 이상으로 센다
+- 레슨의 등급은 구간 기준으로 계산한다. 사람이 조정한 값이 있으면 그것을 쓴다
+- 단어의 형태만 보므로 뜻은 구별하지 못한다. 등급이 맞아도 레슨에 적합한지는 사람이 판단한다
+- 옛말 목록은 추가 명세 4.1절을 따른다
+
+### 작성과 검수
+
+- 초안은 AI가 쓸 수 있다. **AI가 1차로 검수하고 본인이 최종 승인한 레슨만 배포한다.** AI 검수만으로는 배포하지 않는다
+- AI 검수는 초안을 쓴 것과 분리된 실행으로 하고, 판단 이유와 의심스러운 곳을 적는다. 수정안은 반영하기 전에 다시 검사한다
+- 영어가 끝까지 애매한 문장은 쓰지 않거나, 그 문장만 영어를 잘하는 사람에게 묻는다
+- 구간 해석은 기존 한국어 번역본과 문장이 겹치지 않는지 대조한다
+- 한국 교회에서 자주 인용되는 구절을 후보에 보강한다. 현재 참고한 목록은 영어권 통계다
+- BSB는 하나님을 가리키는 대명사를 대문자(He, You)로 쓴다. 학습 설명에서 한 번 알려 준다
+- TTS로 재생한 표현과 구절을 직접 들어 보고 발음이 어색한 항목을 기록한다
+
+**검수 체크리스트 1판**
+
+| 확인할 것 | 빌드 | AI | 본인 |
+|---|---|---|---|
+| 성경 본문이 원문과 같다 | ✓ | | |
+| 보기 개수, 중복, 등록된 동의어 | ✓ | | |
+| 등록되지 않은 동의어와 다른 정답이 없다 | | ✓ | 지적된 것 |
+| 영어 예문이 자연스럽고 뜻풀이와 맞는다 | | ✓ | 지적된 것 |
+| 한국어 번역 블록에 적지 않은 다른 정답이 없다 | | ✓ | 지적된 것 |
+| 구간 해석이 정확하고 기존 번역본과 겹치지 않는다 | | ✓ | 지적된 것 |
+| 한국어가 자연스럽다 | | ✓ | ✓ |
+| 신앙적으로 어색하거나 한 교단에 치우치지 않는다 | | ✓ | ✓ |
+| 기기 음성으로 들었을 때 이상하지 않다 | | | ✓ |
+
+첫 10개를 마친 뒤 본인이 고친 양을 보고 확인 범위를 다시 정한다.
