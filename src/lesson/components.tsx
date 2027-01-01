@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ErrorType } from '../domain/grading';
+import { Button } from '../ui/Button';
 import { colors } from '../ui/theme';
+import type { LessonExcerpt } from './types';
 import { translationName } from './verse-reference';
 
 /** 모든 페이지의 공통 틀. 내용은 스크롤되고 버튼은 아래에 고정된다. */
@@ -16,14 +18,30 @@ export function PageFrame({ children, footer }: { children: ReactNode; footer: R
 }
 
 /** 성경 본문에 번역본 이름을 붙인다. 번역본을 모르면 이름을 빼고, 다른 이름을 붙이지 않는다. */
-export function BibleLabel({ translationId }: { translationId: string | null }) {
-  const name = translationId && translationName(translationId);
-  return <Text style={styles.sourceLabel}>{name ? `성경 본문 · ${name}` : '성경 본문'}</Text>;
+export function BibleLabel({ translationId, isPartial = false }: { translationId: string | null; isPartial?: boolean }) {
+  const parts = ['성경 본문', translationId && translationName(translationId), isPartial && '일부'];
+  return <Text style={styles.sourceLabel}>{parts.filter(Boolean).join(' · ')}</Text>;
+}
+
+/** 절 전체를 원문 그대로 보여주고, 배우는 구간이 일부이면 나머지를 흐리게 한다. */
+export function VerseText({ excerpt, children }: { excerpt: LessonExcerpt; children?: ReactNode }) {
+  return (
+    <Text style={styles.verse}>
+      {excerpt.before !== '' && <Text style={styles.outside}>{excerpt.before}</Text>}
+      <Text style={excerpt.isPartial && styles.excerpt}>{children ?? excerpt.text}</Text>
+      {excerpt.after !== '' && <Text style={styles.outside}>{excerpt.after}</Text>}
+    </Text>
+  );
 }
 
 /** 성경 본문이 아님을 알리는 표시 */
 export function ModernLabel() {
   return <Text style={[styles.sourceLabel, styles.modernLabel]}>현대 회화 예문</Text>;
+}
+
+/** 학습자가 만든 번역은 성경 본문이 아니다. */
+export function MyTranslationLabel() {
+  return <Text style={[styles.sourceLabel, styles.modernLabel]}>내가 완성한 번역 · 이해를 돕는 해석</Text>;
 }
 
 /** iOS는 무음 모드에서 TTS 소리가 나지 않는다. */
@@ -87,6 +105,25 @@ export function Feedback({
   );
 }
 
+/** 블록을 놓는 문제의 아래 버튼. 채점하기 전에는 확인, 뒤에는 계속 */
+export function CheckFooter({
+  checked,
+  canCheck,
+  onCheck,
+  onNext,
+}: {
+  checked: boolean;
+  canCheck: boolean;
+  onCheck: () => void;
+  onNext: () => void;
+}) {
+  return checked ? (
+    <Button label="계속" onPress={onNext} />
+  ) : (
+    <Button label="확인" disabled={!canCheck} onPress={onCheck} />
+  );
+}
+
 /** 단어 블록. 고른 블록은 답안 칸으로 옮겨지고, 다시 누르면 돌아온다. */
 export function WordTiles({
   words,
@@ -131,6 +168,9 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
   sourceLabel: { fontSize: 13, fontWeight: '700', color: colors.muted },
   modernLabel: { color: colors.highlight },
+  verse: { fontSize: 20, lineHeight: 32, color: colors.text },
+  outside: { color: colors.muted },
+  excerpt: { backgroundColor: colors.surface },
   notice: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   choice: { minHeight: 52, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
   correct: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.surface },

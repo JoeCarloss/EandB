@@ -1,5 +1,8 @@
 import type { Example } from '../slm/example-generator';
 
+/** 표현의 쓰임새. 일상, 글, 성경 */
+export type Register = 'everyday' | 'literary' | 'biblical';
+
 export interface LessonChunk {
   lexemeId: number;
   lemma: string;
@@ -27,22 +30,49 @@ export interface LessonVerse {
 
 /** 절에서 잘라 낸 학습 구간. 토큰 위치는 구간의 처음부터 센다. */
 export interface LessonExcerpt {
+  /** before + text + after는 절의 원문과 같다. */
+  before: string;
   text: string;
+  after: string;
+  /** 구간이 절의 일부인가 */
+  isPartial: boolean;
   tokens: string[];
   chunks: LessonChunk[];
 }
 
-/** 화면 한 장. 4단계를 순서대로 펼친 것이다. */
+/** 한국어 블록의 범위가 어느 표현의 번역인가. 위치는 blocks 기준이고 끝을 포함한다. */
+export interface KoreanChunk {
+  lexemeId: number;
+  tokenStart: number;
+  tokenEnd: number;
+}
+
+/** 오늘의 말씀에 보여줄 절. 개역한글은 여기에만 둔다. 문제를 푸는 동안 보이면 안 되기 때문이다. */
+export interface TodayVerse {
+  id: string;
+  translationId: string;
+  excerpt: LessonExcerpt;
+  excerptKo: string;
+  /** 개역한글 절 전체 */
+  koreanText: string;
+  /** 영어와 개역한글이 어긋날 때의 설명 */
+  koNote: string | null;
+}
+
+/** 화면 한 장. 4단계를 순서대로 펼친 것이다. today_verse는 앱이 마지막에 붙인다. */
 export type LessonPage =
-  | { kind: 'warmup'; lexemeId: number; lemma: string; speechText: string; choices: string[]; answerIndex: number; canSkip: boolean }
-  | { kind: 'decode'; verse: LessonVerse; minListens: number }
-  | { kind: 'word_bank'; excerpt: LessonExcerpt; promptKo: string; distractors: string[] }
-  | { kind: 'cloze'; translationId: string | null; lexemeId: number; text: string; choices: string[]; answerIndex: number }
-  | { kind: 'example'; lemma: string; example: Example }
-  | { kind: 'transfer_check'; lexemeId: number; text: string; answerTokens: string[] };
+  | { kind: 'warmup'; lexemeId: number; lemma: string; speechText: string; register: Register; choices: string[]; answerIndex: number; canSkip: boolean }
+  | { kind: 'decode'; verseId: string; translationId: string; excerpt: LessonExcerpt; minListens: number }
+  | { kind: 'translate_ko'; verseId: string; translationId: string; excerpt: LessonExcerpt; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] }
+  | { kind: 'word_bank'; verseId: string; excerpt: LessonExcerpt; promptKo: string; distractors: string[] }
+  | { kind: 'cloze'; translationId: string | null; isPartial: boolean; lexemeId: number; text: string; choices: string[]; answerIndex: number }
+  | { kind: 'example'; lemma: string; idiomMeaning: string | null; example: Example }
+  | { kind: 'transfer_check'; lexemeId: number; text: string; answerTokens: string[] }
+  | { kind: 'today_verse'; verses: TodayVerse[] };
 
 export interface Lesson {
   id: string;
   titleKo: string;
   pages: LessonPage[];
+  todayVerse: LessonPage;
 }

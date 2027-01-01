@@ -64,6 +64,10 @@ CREATE TABLE app_state (
   value  TEXT NOT NULL
 );
 `,
+  // 3: "소리 없이 학습" 설정
+  `
+ALTER TABLE user_profile ADD COLUMN silent_mode INTEGER NOT NULL DEFAULT 0;
+`,
 ];
 
 /** 아직 적용하지 않은 변경만 순서대로 적용한다. 적용한 개수는 user_version에 남는다. */

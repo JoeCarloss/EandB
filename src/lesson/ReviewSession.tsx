@@ -14,6 +14,7 @@ interface Props {
   db: Db;
   /** 1장 이상 */
   cards: ReviewCard[];
+  silentMode: boolean;
   /** 이어서 할 레슨이 없으면 null */
   onStartLesson: (() => void) | null;
   onExit: () => void;
@@ -21,7 +22,7 @@ interface Props {
 }
 
 /** S6 복습 세션. 답할 때마다 저장하므로, 중간에 나가면 남은 카드만 다시 나온다. */
-export function ReviewSession({ db, cards, onStartLesson, onExit, onError }: Props) {
+export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, onError }: Props) {
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [xp, setXp] = useState<number | null>(null);
@@ -88,6 +89,7 @@ export function ReviewSession({ db, cards, onStartLesson, onExit, onError }: Pro
       <WarmupPage
         key={index}
         page={{ kind: 'warmup', ...card, canSkip: false }}
+        silentMode={silentMode}
         onAnswer={handleAnswer}
         onNext={handleNext}
       />

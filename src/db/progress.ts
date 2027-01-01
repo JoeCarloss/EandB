@@ -1,7 +1,7 @@
 import { addDays, toLocalDate } from '../domain/local-date';
 import { LESSON_XP } from '../domain/score';
 import { applyLessonAnswer, claimKnown } from '../domain/srs';
-import { addActivity, loadStreak, logAnswer, type LoggedAnswer } from './learning-log';
+import { addActivity, appendLog, loadStreak, logAnswer, type LoggedAnswer } from './learning-log';
 import type { Db } from './types';
 
 export type LexemeAnswer = Pick<LoggedAnswer, 'lexemeId' | 'result'>;
@@ -22,13 +22,18 @@ export async function startLesson(db: Db, lessonId: string): Promise<void> {
   );
 }
 
-/** 레슨에서 답한 결과를 이력에 추가하고 표현의 학습 상태를 바꾼다. */
+/** 레슨에서 답한 결과를 이력에 추가하고 표현의 학습 상태를 바꾼다. 다시 푼 답은 이력에만 남긴다. */
 export async function recordLessonAnswers(db: Db, record: AnswerRecord, now: Date): Promise<void> {
   const today = toLocalDate(now);
   const { lessonId, stepType, responseMs } = record;
   await db.withTransactionAsync(async () => {
     for (const { lexemeId, result } of record.answers) {
-      await logAnswer(db, { lexemeId, lessonId, stepType, result, responseMs }, now, (before) =>
+      const answer = { lexemeId, lessonId, stepType, result, responseMs };
+      if (stepType === 'retry') {
+        await appendLog(db, answer, now);
+        continue;
+      }
+      await logAnswer(db, answer, now, (before) =>
         result === 'skipped_known'
           ? claimKnown(before, today)
           : applyLessonAnswer(before, result === 'correct', today),

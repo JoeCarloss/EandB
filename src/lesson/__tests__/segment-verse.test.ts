@@ -45,7 +45,9 @@ describe('구간 잘라 내기', () => {
     });
 
   test('절 전체면 원문과 같다', () => {
-    expect(cut(verse.text, verse.tokens, 0, 9)).toMatchObject({ text: verse.text, tokens: verse.tokens });
+    expect(cut(verse.text, verse.tokens, 0, 9)).toMatchObject({
+      before: '', text: verse.text, after: '', isPartial: false, tokens: verse.tokens,
+    });
   });
 
   test('구간 안의 표현만 남기고 위치를 구간 기준으로 바꾼다', () => {
@@ -53,6 +55,12 @@ describe('구간 잘라 내기', () => {
     expect(text).toBe('God created the heavens');
     expect(tokens).toEqual(['God', 'created', 'the', 'heavens']);
     expect(chunks).toMatchObject([{ lexemeId: 5, tokenStart: 2, tokenEnd: 3 }]);
+  });
+
+  test('구간의 앞뒤를 이으면 원문과 같다', () => {
+    const { before, text, after, isPartial } = cut(verse.text, verse.tokens, 3, 6);
+    expect([before, text, after]).toEqual(['In the beginning, ', 'God created the heavens', ' and the earth.']);
+    expect(isPartial).toBe(true);
   });
 
   test('뒤에 붙은 문장부호는 포함하고, 다음 단어는 넣지 않는다', () => {

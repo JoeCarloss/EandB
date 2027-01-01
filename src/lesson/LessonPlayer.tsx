@@ -11,12 +11,15 @@ import {
 } from '../db/progress';
 import type { Db } from '../db/types';
 import { lessonScore } from '../domain/score';
+import { advance, flowProgress, markWrong, startFlow } from './lesson-flow';
 import { LessonComplete } from './LessonComplete';
 import {
   ClozePage,
   DecodePage,
   ExamplePage,
+  TodayVersePage,
   TransferCheckPage,
+  TranslatePage,
   WarmupPage,
   WordBankPage,
 } from './pages';
@@ -27,23 +30,29 @@ import { useExitConfirm, useWriteQueue } from './use-session';
 const STEP_OF: Record<LessonPage['kind'], AnswerRecord['stepType']> = {
   warmup: 'warmup',
   decode: 'decode',
+  translate_ko: 'assemble',
   word_bank: 'assemble',
   cloze: 'assemble',
   example: 'transfer',
   transfer_check: 'transfer',
+  today_verse: 'transfer', // 답이 없어 기록되지 않는다
 };
 
 interface Props {
   db: Db;
   lesson: Lesson;
+  silentMode: boolean;
   onExit: () => void;
   onError: (error: Error) => void;
 }
 
-/** S4 레슨 플레이어. 화면을 한 장씩 넘기고, 답을 받을 때마다 저장한다. */
-export function LessonPlayer({ db, lesson, onExit, onError }: Props) {
-  const [index, setIndex] = useState(0);
+/** S4 레슨 플레이어. 화면을 한 장씩 넘기고, 답을 받을 때마다 저장한다. 순서는 lesson-flow.ts가 정한다. */
+export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props) {
+  const [flow, setFlow] = useState(() => startFlow(lesson.pages, lesson.todayVerse));
+  // 구절마다 내가 완성한 번역. 레슨을 하는 동안만 보관한다.
+  const [translations, setTranslations] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<LessonSummary | null>(null);
+  /** 처음 답만 넣는다. */
   const results = useRef<boolean[]>([]);
   const pageShownAt = useRef(0);
   const finishing = useRef(false);
@@ -61,23 +70,25 @@ export function LessonPlayer({ db, lesson, onExit, onError }: Props) {
 
   useEffect(() => {
     pageShownAt.current = Date.now();
-  }, [index]);
+  }, [flow.done]);
 
   if (summary) return <LessonComplete summary={summary} onHome={onExit} />;
 
-  const page = lesson.pages[index]!;
+  const { page, isRetry, done } = flow;
 
   const handleAnswer = (isCorrect: boolean | null, answers: LexemeAnswer[]) => {
-    if (isCorrect !== null) results.current.push(isCorrect);
+    if (isCorrect !== null && !isRetry) results.current.push(isCorrect);
+    if (isCorrect === false) setFlow(markWrong(flow));
     const now = new Date();
     const responseMs = now.getTime() - pageShownAt.current;
     enqueue(() =>
-      recordLessonAnswers(db, { lessonId: lesson.id, stepType: STEP_OF[page.kind], responseMs, answers }, now),
+      recordLessonAnswers(db, { lessonId: lesson.id, stepType: isRetry ? 'retry' : STEP_OF[page.kind], responseMs, answers }, now),
     );
   };
   const handleNext = () => {
-    if (index + 1 < lesson.pages.length) {
-      setIndex(index + 1);
+    const next = advance(flow);
+    if (next) {
+      setFlow(next);
       return;
     }
     if (finishing.current) return; // 마지막 버튼을 두 번 눌러도 한 번만 완료한다
@@ -87,37 +98,37 @@ export function LessonPlayer({ db, lesson, onExit, onError }: Props) {
     });
   };
 
+  const actions = { isRetry, onAnswer: handleAnswer, onNext: handleNext };
+  const renderPage = () => {
+    // key가 바뀌면 이전 문제의 선택 상태가 남지 않고 새로 시작한다.
+    switch (page.kind) {
+      case 'warmup':
+        return <WarmupPage key={done} page={page} silentMode={silentMode} {...actions} />;
+      case 'decode':
+        return <DecodePage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
+      case 'translate_ko': {
+        const keep = (translation: string) => setTranslations({ ...translations, [page.verseId]: translation });
+        return <TranslatePage key={done} page={page} onTranslated={keep} {...actions} />;
+      }
+      case 'word_bank':
+        return <WordBankPage key={done} page={page} myTranslation={translations[page.verseId]} {...actions} />;
+      case 'cloze':
+        return <ClozePage key={done} page={page} {...actions} />;
+      case 'example':
+        return <ExamplePage key={done} page={page} onNext={handleNext} />;
+      case 'transfer_check':
+        return <TransferCheckPage key={done} page={page} {...actions} />;
+      case 'today_verse':
+        return <TodayVersePage key={done} page={page} translations={translations} onNext={handleNext} />;
+    }
+  };
+
   return (
     <View style={styles.container}>
-      <SessionHeader current={index + 1} total={lesson.pages.length} onExit={requestExit} />
-      {/* key가 바뀌면 이전 문제의 선택 상태가 남지 않고 새로 시작한다. */}
-      <Page key={index} page={page} onAnswer={handleAnswer} onNext={handleNext} />
+      <SessionHeader label={isRetry ? '다시 풀기' : undefined} {...flowProgress(flow)} onExit={requestExit} />
+      {renderPage()}
     </View>
   );
-}
-
-function Page({
-  page,
-  ...actions
-}: {
-  page: LessonPage;
-  onAnswer: (isCorrect: boolean | null, answers: LexemeAnswer[]) => void;
-  onNext: () => void;
-}) {
-  switch (page.kind) {
-    case 'warmup':
-      return <WarmupPage page={page} {...actions} />;
-    case 'decode':
-      return <DecodePage page={page} onNext={actions.onNext} />;
-    case 'word_bank':
-      return <WordBankPage page={page} {...actions} />;
-    case 'cloze':
-      return <ClozePage page={page} {...actions} />;
-    case 'example':
-      return <ExamplePage page={page} onNext={actions.onNext} />;
-    case 'transfer_check':
-      return <TransferCheckPage page={page} {...actions} />;
-  }
 }
 
 const styles = StyleSheet.create({

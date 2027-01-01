@@ -81,6 +81,16 @@ export default function SettingsScreen() {
             <Button label="기기 설정 열기" variant="text" onPress={() => void Linking.openSettings()} />
           </View>
         )}
+        <View style={styles.row}>
+          <Text style={styles.heading}>소리 없이 학습</Text>
+          <Switch
+            accessibilityLabel="소리 없이 학습"
+            value={profile.silentMode}
+            onValueChange={(silentMode) => run(save({ silentMode }))}
+            trackColor={{ true: colors.accent }}
+          />
+        </View>
+        <Text style={styles.description}>소리를 듣지 않아도 풀 수 있게 영어 철자를 먼저 보여줘요.</Text>
         <Text style={styles.heading}>레벨</Text>
         <OptionList options={LEVELS} selected={profile.level} onSelect={(level) => run(save({ level }))} />
         <Text style={styles.heading}>학습 단어</Text>
@@ -94,5 +104,6 @@ const styles = StyleSheet.create({
   content: { padding: 20, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heading: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 8 },
+  description: { fontSize: 14, color: colors.muted },
   warning: { fontSize: 14, color: colors.error, textAlign: 'center' },
 });

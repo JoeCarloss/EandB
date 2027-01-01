@@ -10,6 +10,6 @@ export function formatReference(verseId: string): string {
 }
 
 /** 본문 옆에 표시할 번역본 이름 */
-const TRANSLATION_NAMES: Record<string, string> = { engbsb: 'BSB', engwebp: 'WEB' };
+const TRANSLATION_NAMES: Record<string, string> = { engbsb: 'BSB', engwebp: 'WEB', korrv: '개역한글' };
 
 export const translationName = (id: string): string => TRANSLATION_NAMES[id] ?? id;

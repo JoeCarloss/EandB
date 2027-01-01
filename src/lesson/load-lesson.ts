@@ -2,7 +2,7 @@ import type { Db } from '../db/types';
 import type { ExampleGenerator } from '../slm/example-generator';
 import { parseStep, type Step } from './parse-step';
 import { cutExcerpt } from './segment-verse';
-import type { Lesson, LessonChunk, LessonPage, LessonVerse } from './types';
+import type { Lesson, LessonChunk, LessonPage, LessonVerse, Register, TodayVerse } from './types';
 
 interface VerseRow {
   id: string;
@@ -47,6 +47,44 @@ async function loadVerses(db: Db, lessonId: string): Promise<Map<string, LessonV
   return verses;
 }
 
+interface Word {
+  /** 화면에 보일 말 */
+  lemma: string;
+  /** 소리로 읽을 말 */
+  speechText: string;
+  register: Register;
+  koMeaning: string;
+}
+
+interface KoreanRow {
+  verseId: string;
+  koreanText: string;
+  koNote: string | null;
+}
+
+/** 마지막 화면에만 쓰는 개역한글을 따로 읽는다. */
+async function loadTodayVerses(db: Db, lessonId: string, verses: Map<string, LessonVerse>): Promise<TodayVerse[]> {
+  const rows = await db.getAllAsync<KoreanRow>(
+    `SELECT lv.verse_id AS verseId, t.text AS koreanText, lv.ko_note AS koNote
+     FROM content.lesson_verse lv
+     JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = 'korrv'
+     WHERE lv.lesson_id = ?`,
+    [lessonId],
+  );
+  return [...verses.values()].map((verse) => {
+    const korean = rows.find((row) => row.verseId === verse.id);
+    if (!korean) throw new Error(`구절 "${verse.id}"의 개역한글이 없음`);
+    return {
+      id: verse.id,
+      translationId: verse.translationId,
+      excerpt: cutExcerpt(verse),
+      excerptKo: verse.excerptKo,
+      koreanText: korean.koreanText,
+      koNote: korean.koNote,
+    };
+  });
+}
+
 /** 레슨을 읽어 화면 순서대로 펼친다. 중간에 막히지 않도록 필요한 것을 시작 전에 모두 불러온다. */
 export async function loadLesson(
   db: Db,
@@ -65,57 +103,81 @@ export async function loadLesson(
     if (!verse) throw new Error(`구절 "${id}"가 없음`);
     return verse;
   };
-  /** 화면에 보일 말과 소리로 읽을 말 */
-  const wordOf = async (lexemeId: number): Promise<{ lemma: string; speechText: string }> => {
-    const row = await db.getFirstAsync<{ lemma: string; speechText: string }>(
-      'SELECT lemma, COALESCE(speech_text, lemma) AS speechText FROM content.lexeme WHERE id = ?',
+  const wordOf = async (lexemeId: number): Promise<Word> => {
+    const row = await db.getFirstAsync<Word>(
+      `SELECT lemma, COALESCE(speech_text, lemma) AS speechText, register, ko_meaning AS koMeaning
+       FROM content.lexeme WHERE id = ?`,
       [lexemeId],
     );
     if (!row) throw new Error(`표현 ${lexemeId}이 없음`);
     return row;
   };
-  // 빈칸 문제에는 구절이 적혀 있지 않다. 구절이 하나인 레슨에서만 번역본을 알 수 있다.
-  const clozeTranslation = verses.size === 1 ? [...verses.values()][0]!.translationId : null;
+  // 빈칸 문제에는 구절이 적혀 있지 않다. 구절이 하나인 레슨에서만 출처를 알 수 있다.
+  const clozeVerse = verses.size === 1 ? [...verses.values()][0]! : null;
 
   const toPages = async (step: Step): Promise<LessonPage[]> => {
     switch (step.type) {
       case 'warmup':
         return Promise.all(
-          step.cards.map(async (card) => ({
-            kind: 'warmup' as const,
-            ...card,
-            ...(await wordOf(card.lexemeId)),
-            canSkip: step.canSkip,
-          })),
+          step.cards.map(async (card) => {
+            const { lemma, speechText, register } = await wordOf(card.lexemeId);
+            return { kind: 'warmup' as const, ...card, lemma, speechText, register, canSkip: step.canSkip };
+          }),
         );
-      case 'decode':
+      case 'decode': {
+        const verse = verseOf(step.verseId);
         return [
           {
             kind: 'decode',
-            verse: verseOf(step.verseId),
+            verseId: verse.id,
+            translationId: verse.translationId,
+            excerpt: cutExcerpt(verse),
             minListens: step.minListens,
           },
         ];
+      }
       case 'assemble':
         return step.tasks.map((task): LessonPage => {
+          if (task.mode === 'translate_ko') {
+            const verse = verseOf(task.verseId);
+            const { mode: kind, ...rest } = task;
+            return {
+              kind,
+              ...rest,
+              translationId: verse.translationId,
+              excerpt: cutExcerpt(verse),
+              excerptKo: verse.excerptKo,
+            };
+          }
           if (task.mode === 'word_bank') {
             const verse = verseOf(task.verseId);
             return {
               kind: 'word_bank',
+              verseId: verse.id,
               excerpt: cutExcerpt(verse),
               promptKo: verse.excerptKo,
               distractors: task.distractors,
             };
           }
           const { lexemeId, text, choices, answerIndex } = task;
-          return { kind: 'cloze', translationId: clozeTranslation, lexemeId, text, choices, answerIndex };
+          return {
+            kind: 'cloze',
+            translationId: clozeVerse?.translationId ?? null,
+            isPartial: clozeVerse !== null && cutExcerpt(clozeVerse).isPartial,
+            lexemeId,
+            text,
+            choices,
+            answerIndex,
+          };
         });
       case 'transfer': {
-        const { lexemeId, text, answerTokens } = step;
+        const { lexemeId, isIdiom, text, answerTokens } = step;
+        const { lemma, koMeaning } = await wordOf(lexemeId);
         return [
           {
             kind: 'example',
-            lemma: (await wordOf(lexemeId)).lemma,
+            lemma,
+            idiomMeaning: isIdiom ? koMeaning : null,
             example: await examples.generate({ lexemeId }),
           },
           { kind: 'transfer_check', lexemeId, text, answerTokens },
@@ -131,5 +193,6 @@ export async function loadLesson(
   );
   const pages: LessonPage[] = [];
   for (const row of rows) pages.push(...(await toPages(parseStep(row.type, row.payloadJson))));
-  return { id: lessonId, titleKo: lesson.titleKo, pages };
+  const todayVerse: LessonPage = { kind: 'today_verse', verses: await loadTodayVerses(db, lessonId, verses) };
+  return { id: lessonId, titleKo: lesson.titleKo, pages, todayVerse };
 }

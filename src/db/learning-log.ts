@@ -42,9 +42,19 @@ export interface LoggedAnswer {
   lexemeId: number;
   /** 복습에서 답했으면 null */
   lessonId: string | null;
-  stepType: 'warmup' | 'decode' | 'assemble' | 'transfer' | 'review';
+  /** 'retry'는 레슨 끝에 다시 푼 답이다. */
+  stepType: 'warmup' | 'decode' | 'assemble' | 'transfer' | 'review' | 'retry';
   result: 'correct' | 'wrong' | 'skipped_known';
   responseMs: number;
+}
+
+/** 답을 이력에만 추가한다. */
+export async function appendLog(db: Db, answer: LoggedAnswer, now: Date): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO review_log (lexeme_id, lesson_id, step_type, result, response_ms, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [answer.lexemeId, answer.lessonId, answer.stepType, answer.result, answer.responseMs, now.toISOString()],
+  );
 }
 
 /** 답을 이력에 추가하고, nextState가 정한 대로 표현의 학습 상태를 바꾼다. */
@@ -54,13 +64,9 @@ export async function logAnswer(
   now: Date,
   nextState: (before: LexemeState | undefined) => LexemeState,
 ): Promise<void> {
-  const timestamp = now.toISOString();
-  await db.runAsync(
-    `INSERT INTO review_log (lexeme_id, lesson_id, step_type, result, response_ms, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [answer.lexemeId, answer.lessonId, answer.stepType, answer.result, answer.responseMs, timestamp],
-  );
-  await saveState(db, answer.lexemeId, nextState(await loadState(db, answer.lexemeId)), timestamp);
+  await appendLog(db, answer, now);
+  const before = await loadState(db, answer.lexemeId);
+  await saveState(db, answer.lexemeId, nextState(before), now.toISOString());
 }
 
 /** 그날의 활동에 더한다. */

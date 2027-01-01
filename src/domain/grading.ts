@@ -28,7 +28,7 @@ function normalize(token: string): string {
  * 순서가 맞는 단어를 최대한 짝지은 뒤(최장 공통 부분 수열), 짝이 없는 정답 위치를 돌려준다.
  * 같은 자리끼리 비교하면 앞 단어 하나만 빠져도 뒤가 모두 틀린 것이 된다.
  */
-function findWrongPositions(expected: string[], answer: string[]): number[] {
+export function findWrongPositions(expected: string[], answer: string[]): number[] {
   // lengths[i][j]: expected[i..]와 answer[j..]에서 짝지을 수 있는 최대 개수
   const lengths = Array.from({ length: expected.length + 1 }, () =>
     new Array<number>(answer.length + 1).fill(0),
@@ -60,7 +60,7 @@ function findWrongPositions(expected: string[], answer: string[]): number[] {
 }
 
 /** from에서 remove의 단어를 개수만큼 뺀 나머지 */
-function subtract(from: string[], remove: string[]): string[] {
+export function subtract(from: string[], remove: string[]): string[] {
   const rest = [...from];
   for (const word of remove) {
     const index = rest.indexOf(word);

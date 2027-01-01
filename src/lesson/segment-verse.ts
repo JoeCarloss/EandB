@@ -27,8 +27,12 @@ export function cutExcerpt(verse: LessonVerse): LessonExcerpt {
   const start = tokenStart === 0 ? 0 : ranges[tokenStart]!.start;
   const rest = verse.text.slice(ranges[tokenEnd]!.end);
   const punctuation = /^[^\s\p{L}\p{N}—–]*/u.exec(rest)![0];
+  const end = ranges[tokenEnd]!.end + punctuation.length;
   return {
-    text: verse.text.slice(start, ranges[tokenEnd]!.end) + punctuation,
+    before: verse.text.slice(0, start),
+    text: verse.text.slice(start, end),
+    after: verse.text.slice(end),
+    isPartial: tokenStart > 0 || tokenEnd < verse.tokens.length - 1,
     tokens: verse.tokens.slice(tokenStart, tokenEnd + 1),
     chunks: verse.chunks
       .filter((chunk) => chunk.tokenStart >= tokenStart && chunk.tokenEnd <= tokenEnd)

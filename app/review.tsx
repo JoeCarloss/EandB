@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../src/db/DatabaseProvider';
 import { loadTodayLesson } from '../src/db/overview';
+import { loadProfile } from '../src/db/profile';
 import { loadDueCards, REVIEW_SESSION_SIZE, type ReviewCard } from '../src/db/review';
 import { toLocalDate } from '../src/domain/local-date';
 import { ReviewSession } from '../src/lesson/ReviewSession';
@@ -13,7 +14,9 @@ import { Screen } from '../src/ui/Screen';
 export default function ReviewScreen() {
   const db = useDatabase();
   const router = useRouter();
-  const [session, setSession] = useState<{ cards: ReviewCard[]; lessonId: string | null } | null>(null);
+  const [session, setSession] = useState<{ cards: ReviewCard[]; lessonId: string | null; silentMode: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState<Error | null>(null);
   const goHome = useCallback(() => router.dismissTo('/'), [router]);
 
@@ -25,7 +28,12 @@ export default function ReviewScreen() {
         return;
       }
       const lesson = await loadTodayLesson(db);
-      setSession({ cards: due.slice(0, REVIEW_SESSION_SIZE), lessonId: lesson?.id ?? null });
+      const profile = await loadProfile(db);
+      setSession({
+        cards: due.slice(0, REVIEW_SESSION_SIZE),
+        lessonId: lesson?.id ?? null,
+        silentMode: profile?.silentMode ?? false,
+      });
     };
     load().catch(setError);
   }, [db, goHome]);
@@ -40,6 +48,7 @@ export default function ReviewScreen() {
           <ReviewSession
             db={db}
             cards={session.cards}
+            silentMode={session.silentMode}
             onStartLesson={lessonId ? () => router.replace(`/lesson/${lessonId}`) : null}
             onExit={goHome}
             onError={setError}

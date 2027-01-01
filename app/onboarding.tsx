@@ -31,7 +31,7 @@ export default function OnboardingScreen() {
     try {
       // 권한을 거부해도 시작할 수 있다. 알림은 꺼진 상태로 저장하고 설정에서 다시 켤 수 있다.
       const allowed = requested !== null && (await enableReminder(requested));
-      await saveProfile(db, { goal, level, reminderTime: allowed ? requested : null }, new Date());
+      await saveProfile(db, { goal, level, reminderTime: allowed ? requested : null, silentMode: false }, new Date());
       router.replace('/');
     } catch (cause) {
       setError(cause as Error);

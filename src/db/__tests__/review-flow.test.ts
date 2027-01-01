@@ -31,6 +31,7 @@ test('틀린 표현은 당일이 아니라 다음 날 복습에 나온다', asyn
     {
       lexemeId: 2,
       lemma: 'create',
+      register: 'everyday',
       speechText: 'create',
       choices: ['창조하다, 만들어 내다', '파괴하다, 부수다', '발견하다, 찾아내다', '나누다, 가르다'],
       answerIndex: 0,
@@ -105,9 +106,9 @@ test('학습 중인 단어와 다음 복습일을 보여준다', async () => {
 
 test('온보딩 전에는 프로필이 없고, 바꿔도 만든 날짜는 유지된다', async () => {
   expect(await loadProfile(db)).toBeNull();
-  await saveProfile(db, { goal: 'devotion', level: 'beginner', reminderTime: '07:00' }, day(10));
-  await saveProfile(db, { goal: 'devotion', level: 'advanced', reminderTime: null }, day(12));
-  expect(await loadProfile(db)).toEqual({ goal: 'devotion', level: 'advanced', reminderTime: null });
+  await saveProfile(db, { goal: 'devotion', level: 'beginner', reminderTime: '07:00', silentMode: false }, day(10));
+  await saveProfile(db, { goal: 'devotion', level: 'advanced', reminderTime: null, silentMode: true }, day(12));
+  expect(await loadProfile(db)).toEqual({ goal: 'devotion', level: 'advanced', reminderTime: null, silentMode: true });
   expect(await db.getAllAsync('SELECT created_at FROM user_profile', [])).toEqual([
     { created_at: day(10).toISOString() },
   ]);
