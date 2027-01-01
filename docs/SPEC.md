@@ -364,7 +364,10 @@ CREATE TABLE installed_asset (
 2. 대장에 없는 lemma는 새 ID(현재 최댓값 + 1)를 발급해 대장에 추가한다. 기존 ID는 절대 바꾸지 않는다.
 3. 선택지 순서는 앱에서 런타임에 섞는다. 원본에서는 정답을 0번에 둔다.
 4. 검증: 토큰 범위가 문장 길이 안인지, `chunk.surface`가 해당 토큰과 일치하는지, 모든 lemma 참조가 해소되는지, 레슨당 warmup 카드가 3~5개인지. 하나라도 실패하면 빌드를 중단한다.
-5. `meta` 테이블에 `kg_version`, `schema_version`을 기록한다.
+5. `meta` 테이블에 `kg_version`, `schema_version`을 기록한다. `kg_version`과 번역본 정보는 `content/meta.json`에서 읽고, `schema_version`은 `tools/content/schema.ts`에 둔다.
+6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시한다.
+7. 구절이 2개 이상인 레슨은 청크마다 `verse_id`를 적는다. 토큰 위치가 어느 구절의 것인지 구분해야 하기 때문이다.
+8. 결과물은 `assets/content.db`다. 원본에서 다시 만들 수 있으므로 git에 넣지 않는다.
 
 원본에서 ID 대신 lemma를 쓰는 이유: 사람이 편집하기 쉽고, ID 발급을 스크립트 한 곳에서만 하므로 ID 충돌이나 재사용 실수가 생기지 않는다.
 

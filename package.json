@@ -26,7 +26,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:content": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/build-content.ts"
   },
   "private": true,
   "overrides": {

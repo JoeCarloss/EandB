@@ -1,0 +1,12 @@
+{
+  "kg_version": 1,
+  "translations": [
+    {
+      "id": "engwebp",
+      "name": "World English Bible",
+      "lang": "en",
+      "license_type": "public_domain",
+      "attribution": null
+    }
+  ]
+}

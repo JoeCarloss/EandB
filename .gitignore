@@ -42,3 +42,6 @@ yarn-error.*
 
 # Office lock files
 ~$*
+
+# npm run build:content 결과물
+/assets/content.db*
