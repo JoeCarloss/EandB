@@ -26,8 +26,26 @@ export function findChunkVerse(source: LessonSource, chunk: LessonSource['chunks
   return source.verses.find((verse) => verse.verse_id === chunk.verse_id);
 }
 
-/** 레슨 하나를 검사한다. knownLemmas는 모든 레슨에 정의된 lemma 전체다. */
-function validateLesson(source: LessonSource, knownLemmas: Set<string>, meta: ContentMeta): string[] {
+/** transfer 표현은 일상에서 쓸 수 있고, SLM 없이 보여줄 검수된 예문이 있어야 한다. */
+function validateTransfer(source: LessonSource, all: LessonSource[]): string[] {
+  return source.steps
+    .filter((step) => step.type === 'transfer')
+    .flatMap(({ payload }) => {
+      const lemma = payload.target_lemma;
+      const lexeme = all.flatMap((s) => s.lexemes).find((item) => item.lemma === lemma);
+      const hasExample = all
+        .flatMap((s) => s.usage_examples)
+        .some((example) => example.lemma === lemma && example.status === 'published');
+      return [
+        ...(lexeme?.register === 'biblical' ? [`transfer 표현 "${lemma}"는 성경 전용(biblical)임`] : []),
+        ...(hasExample ? [] : [`transfer 표현 "${lemma}"에 published 예문이 없음`]),
+      ];
+    });
+}
+
+/** 레슨 하나를 검사한다. */
+function validateLesson(source: LessonSource, all: LessonSource[], meta: ContentMeta): string[] {
+  const knownLemmas = new Set(all.flatMap((s) => s.lexemes.map((lexeme) => lexeme.lemma)));
   const errors: string[] = [];
 
   if (!meta.translations.some((t) => t.id === source.lesson.translation_id)) {
@@ -80,6 +98,8 @@ function validateLesson(source: LessonSource, knownLemmas: Set<string>, meta: Co
   const cards = countWarmupCards(source.steps);
   if (cards < 3 || cards > 5) errors.push(`warmup 카드가 ${cards}개임 (3~5개여야 함)`);
 
+  errors.push(...validateTransfer(source, all));
+
   return errors.map((message) => `${source.lesson.id}: ${message}`);
 }
 
@@ -99,7 +119,6 @@ function findConflicts<T>(label: string, items: T[], keyOf: (item: T) => string)
 /** 모든 레슨을 검사해 오류 메시지를 돌려준다. 문제가 없으면 빈 배열. */
 export function validateLessons(sources: LessonSource[], meta: ContentMeta): string[] {
   const lexemes = sources.flatMap((source) => source.lexemes);
-  const knownLemmas = new Set(lexemes.map((lexeme) => lexeme.lemma));
   const lessonIds = sources.map((source) => source.lesson.id);
   return [
     ...lessonIds
@@ -111,6 +130,6 @@ export function validateLessons(sources: LessonSource[], meta: ContentMeta): str
       sources.flatMap((s) => s.verses.map((v) => ({ ...v, translation_id: s.lesson.translation_id }))),
       (verse) => `${verse.verse_id} (${verse.translation_id})`,
     ),
-    ...sources.flatMap((source) => validateLesson(source, knownLemmas, meta)),
+    ...sources.flatMap((source) => validateLesson(source, sources, meta)),
   ];
 }

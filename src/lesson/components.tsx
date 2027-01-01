@@ -1,0 +1,143 @@
+import type { ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import type { ErrorType } from '../domain/grading';
+import { colors } from '../ui/theme';
+
+/** 모든 페이지의 공통 틀. 내용은 스크롤되고 버튼은 아래에 고정된다. */
+export function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+  return (
+    <View style={styles.frame}>
+      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <View style={styles.footer}>{footer}</View>
+    </View>
+  );
+}
+
+/** 성경 본문과 현대 예문을 구분하는 표시 */
+export function SourceLabel({ kind }: { kind: 'bible' | 'modern' }) {
+  return (
+    <Text style={[styles.sourceLabel, kind === 'modern' && styles.modernLabel]}>
+      {kind === 'bible' ? '성경 본문 · WEB' : '현대 회화 예문'}
+    </Text>
+  );
+}
+
+/** iOS는 무음 모드에서 TTS 소리가 나지 않는다. */
+export function SpeechNotice({ failed }: { failed: boolean }) {
+  if (failed) return <Text style={styles.notice}>이 기기에서 영어 음성을 재생하지 못했어요.</Text>;
+  if (Platform.OS !== 'ios') return null;
+  return <Text style={styles.notice}>소리가 나지 않으면 무음 모드를 확인해 주세요.</Text>;
+}
+
+type ChoiceState = 'idle' | 'correct' | 'wrong';
+
+export function Choice({
+  label,
+  state,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  state: ChoiceState;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const mark = state === 'correct' ? '✓ ' : state === 'wrong' ? '✕ ' : '';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.choice, state === 'correct' && styles.correct, state === 'wrong' && styles.wrong]}
+    >
+      <Text style={[styles.choiceLabel, state !== 'idle' && styles.bold]}>{mark + label}</Text>
+    </Pressable>
+  );
+}
+
+const ERROR_MESSAGE: Record<ErrorType, string> = {
+  word_order: '단어는 모두 맞았어요. 순서를 다시 확인해 보세요.',
+  inflection: '단어의 형태가 달라요.',
+  wrong_word: '빠졌거나 다른 단어가 있어요.',
+};
+
+export function Feedback({
+  errorType,
+  answer,
+  willReview,
+}: {
+  /** null이면 정답 */
+  errorType: ErrorType | null;
+  answer: string;
+  /** 틀린 표현이 내일 복습에 들어가는지 */
+  willReview: boolean;
+}) {
+  if (!errorType) return <Text style={[styles.feedback, styles.feedbackCorrect]}>정답이에요!</Text>;
+  return (
+    <View accessibilityLiveRegion="polite">
+      <Text style={styles.feedback}>{ERROR_MESSAGE[errorType]}</Text>
+      <Text style={styles.feedback}>정답: {answer}</Text>
+      {willReview && <Text style={styles.feedback}>내일 복습에서 다시 나와요.</Text>}
+    </View>
+  );
+}
+
+/** 단어 블록. 고른 블록은 답안 칸으로 옮겨지고, 다시 누르면 돌아온다. */
+export function WordTiles({
+  words,
+  selected,
+  disabled,
+  onChange,
+}: {
+  words: string[];
+  /** 고른 순서대로의 words 위치. 같은 단어가 여러 개일 수 있어 위치로 구분한다. */
+  selected: number[];
+  disabled: boolean;
+  onChange: (selected: number[]) => void;
+}) {
+  const tile = (index: number, onPress: () => void) => (
+    <Pressable
+      key={index}
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.tile}
+    >
+      <Text style={styles.tileLabel}>{words[index]}</Text>
+    </Pressable>
+  );
+  return (
+    <>
+      <View accessibilityLabel="답안" style={styles.answerArea}>
+        {selected.map((index) => tile(index, () => onChange(selected.filter((other) => other !== index))))}
+      </View>
+      <View style={styles.tiles}>
+        {words.map((_, index) =>
+          selected.includes(index) ? null : tile(index, () => onChange([...selected, index])),
+        )}
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { flex: 1 },
+  content: { padding: 20, gap: 16, flexGrow: 1 },
+  footer: { paddingHorizontal: 20, paddingVertical: 12, gap: 8 },
+  sourceLabel: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  modernLabel: { color: colors.highlight },
+  notice: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+  choice: { minHeight: 52, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
+  correct: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.surface },
+  wrong: { borderColor: colors.error, borderWidth: 2 },
+  choiceLabel: { fontSize: 16, color: colors.text, textAlign: 'center' },
+  bold: { fontWeight: '700' },
+  feedback: { fontSize: 15, lineHeight: 22, color: colors.error },
+  feedbackCorrect: { color: colors.accent, fontWeight: '700' },
+  answerArea: { minHeight: 120, padding: 10, gap: 8, borderRadius: 10, backgroundColor: colors.surface, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
+  tiles: { gap: 8, padding: 10, flexDirection: 'row', flexWrap: 'wrap' },
+  tile: { minHeight: 44, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, justifyContent: 'center' },
+  tileLabel: { fontSize: 16, color: colors.text },
+});
