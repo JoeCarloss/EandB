@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { buildContent } from '../../../tools/content/build';
+import { sourceTextsFrom } from '../../../tools/content/test-support/content-fixtures';
 import type { Db } from '../types';
 import { migrateUserDb } from '../user-schema';
 
@@ -33,7 +34,10 @@ export function wrap(raw: DatabaseSync): Db {
 export async function openTestDb(): Promise<{ db: Db; contentPath: string; close: () => void }> {
   const dir = mkdtempSync(join(tmpdir(), 'biblelingo-'));
   const contentPath = join(dir, 'content.db');
-  buildContent(join(__dirname, '../../../content'), contentPath);
+  // 대장을 고치지 않도록 복사본으로 만든다.
+  const contentDir = join(dir, 'content');
+  cpSync(join(__dirname, '../../../content'), contentDir, { recursive: true, filter: (path) => !path.endsWith('/source') });
+  buildContent(contentDir, contentPath, { allowUnapproved: true, sourceTexts: sourceTextsFrom(contentDir) });
   const raw = new DatabaseSync(join(dir, 'user.db'));
   const db = wrap(raw);
   await migrateUserDb(db);

@@ -1,23 +1,28 @@
 import type { Db } from '../db/types';
 import type { ExampleGenerator } from '../slm/example-generator';
 import { parseStep, type Step } from './parse-step';
+import { cutExcerpt } from './segment-verse';
 import type { Lesson, LessonChunk, LessonPage, LessonVerse } from './types';
 
 interface VerseRow {
   id: string;
+  translationId: string;
   textId: number;
   text: string;
   tokensJson: string;
-  koGloss: string | null;
+  tokenStart: number;
+  tokenEnd: number;
+  excerptKo: string;
 }
 
 async function loadVerses(db: Db, lessonId: string): Promise<Map<string, LessonVerse>> {
   const rows = await db.getAllAsync<VerseRow>(
-    `SELECT t.verse_id AS id, t.id AS textId, t.text, t.tokens_json AS tokensJson, t.ko_gloss AS koGloss
-     FROM content.lesson l
-     JOIN content.lesson_verse lv ON lv.lesson_id = l.id
-     JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = l.translation_id
-     WHERE l.id = ? ORDER BY lv.seq`,
+    `SELECT lv.verse_id AS id, lv.translation_id AS translationId, t.id AS textId, t.text,
+            t.tokens_json AS tokensJson, lv.token_start AS tokenStart, lv.token_end AS tokenEnd,
+            lv.excerpt_ko AS excerptKo
+     FROM content.lesson_verse lv
+     JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = lv.translation_id
+     WHERE lv.lesson_id = ? ORDER BY lv.seq`,
     [lessonId],
   );
   const verses = new Map<string, LessonVerse>();
@@ -31,9 +36,11 @@ async function loadVerses(db: Db, lessonId: string): Promise<Map<string, LessonV
     );
     verses.set(row.id, {
       id: row.id,
+      translationId: row.translationId,
       text: row.text,
       tokens: JSON.parse(row.tokensJson) as string[],
-      koGloss: row.koGloss ?? '',
+      excerpt: { tokenStart: row.tokenStart, tokenEnd: row.tokenEnd },
+      excerptKo: row.excerptKo,
       chunks: chunks.map((chunk) => ({ ...chunk, isCore: chunk.isCore === 1 })),
     });
   }
@@ -58,14 +65,17 @@ export async function loadLesson(
     if (!verse) throw new Error(`구절 "${id}"가 없음`);
     return verse;
   };
-  const lemmaOf = async (lexemeId: number): Promise<string> => {
-    const row = await db.getFirstAsync<{ lemma: string }>(
-      'SELECT lemma FROM content.lexeme WHERE id = ?',
+  /** 화면에 보일 말과 소리로 읽을 말 */
+  const wordOf = async (lexemeId: number): Promise<{ lemma: string; speechText: string }> => {
+    const row = await db.getFirstAsync<{ lemma: string; speechText: string }>(
+      'SELECT lemma, COALESCE(speech_text, lemma) AS speechText FROM content.lexeme WHERE id = ?',
       [lexemeId],
     );
     if (!row) throw new Error(`표현 ${lexemeId}이 없음`);
-    return row.lemma;
+    return row;
   };
+  // 빈칸 문제에는 구절이 적혀 있지 않다. 구절이 하나인 레슨에서만 번역본을 알 수 있다.
+  const clozeTranslation = verses.size === 1 ? [...verses.values()][0]!.translationId : null;
 
   const toPages = async (step: Step): Promise<LessonPage[]> => {
     switch (step.type) {
@@ -74,7 +84,7 @@ export async function loadLesson(
           step.cards.map(async (card) => ({
             kind: 'warmup' as const,
             ...card,
-            lemma: await lemmaOf(card.lexemeId),
+            ...(await wordOf(card.lexemeId)),
             canSkip: step.canSkip,
           })),
         );
@@ -83,25 +93,29 @@ export async function loadLesson(
           {
             kind: 'decode',
             verse: verseOf(step.verseId),
-            glossHidden: step.glossHidden,
             minListens: step.minListens,
           },
         ];
       case 'assemble':
         return step.tasks.map((task): LessonPage => {
           if (task.mode === 'word_bank') {
-            const { promptKo, distractors } = task;
-            return { kind: 'word_bank', verse: verseOf(task.verseId), promptKo, distractors };
+            const verse = verseOf(task.verseId);
+            return {
+              kind: 'word_bank',
+              excerpt: cutExcerpt(verse),
+              promptKo: verse.excerptKo,
+              distractors: task.distractors,
+            };
           }
           const { lexemeId, text, choices, answerIndex } = task;
-          return { kind: 'cloze', lexemeId, text, choices, answerIndex };
+          return { kind: 'cloze', translationId: clozeTranslation, lexemeId, text, choices, answerIndex };
         });
       case 'transfer': {
         const { lexemeId, text, answerTokens } = step;
         return [
           {
             kind: 'example',
-            lemma: await lemmaOf(lexemeId),
+            lemma: (await wordOf(lexemeId)).lemma,
             example: await examples.generate({ lexemeId }),
           },
           { kind: 'transfer_check', lexemeId, text, answerTokens },

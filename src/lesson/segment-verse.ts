@@ -1,4 +1,4 @@
-import type { LessonChunk, LessonVerse } from './types';
+import type { LessonChunk, LessonExcerpt, LessonVerse } from './types';
 
 export interface VerseSegment {
   text: string;
@@ -6,19 +6,46 @@ export interface VerseSegment {
   chunk: LessonChunk | null;
 }
 
+/** 토큰마다 원문에서의 위치. 토큰에는 문장부호가 없다. */
+function findRanges({ text, tokens }: Pick<LessonVerse, 'text' | 'tokens'>) {
+  let searchFrom = 0;
+  return tokens.map((token) => {
+    const start = text.indexOf(token, searchFrom);
+    if (start < 0) throw new Error(`본문에서 "${token}"을 찾을 수 없음`);
+    searchFrom = start + token.length;
+    return { start, end: searchFrom };
+  });
+}
+
+/**
+ * 학습 구간을 원문 그대로 잘라 낸다. 구간 뒤에 붙은 문장부호는 포함한다.
+ * 구간 밖의 표현은 문제에 나오지 않으므로 뺀다.
+ */
+export function cutExcerpt(verse: LessonVerse): LessonExcerpt {
+  const { tokenStart, tokenEnd } = verse.excerpt;
+  const ranges = findRanges(verse);
+  const start = tokenStart === 0 ? 0 : ranges[tokenStart]!.start;
+  const rest = verse.text.slice(ranges[tokenEnd]!.end);
+  const punctuation = /^[^\s\p{L}\p{N}—–]*/u.exec(rest)![0];
+  return {
+    text: verse.text.slice(start, ranges[tokenEnd]!.end) + punctuation,
+    tokens: verse.tokens.slice(tokenStart, tokenEnd + 1),
+    chunks: verse.chunks
+      .filter((chunk) => chunk.tokenStart >= tokenStart && chunk.tokenEnd <= tokenEnd)
+      .map((chunk) => ({
+        ...chunk,
+        tokenStart: chunk.tokenStart - tokenStart,
+        tokenEnd: chunk.tokenEnd - tokenStart,
+      })),
+  };
+}
+
 /**
  * 본문을 표현과 나머지로 나눈다. 조각을 이으면 원문과 정확히 같다.
  * 토큰에는 문장부호가 없으므로 토큰을 이어 붙이지 않고 원문을 잘라 쓴다.
  */
 export function segmentVerse(verse: Pick<LessonVerse, 'text' | 'tokens' | 'chunks'>): VerseSegment[] {
-  let searchFrom = 0;
-  const ranges = verse.tokens.map((token) => {
-    const start = verse.text.indexOf(token, searchFrom);
-    if (start < 0) throw new Error(`본문에서 "${token}"을 찾을 수 없음`);
-    searchFrom = start + token.length;
-    return { start, end: searchFrom };
-  });
-
+  const ranges = findRanges(verse);
   const segments: VerseSegment[] = [];
   let position = 0;
   const chunks = [...verse.chunks].sort((a, b) => a.tokenStart - b.tokenStart);

@@ -2,7 +2,7 @@ import { CONTENT_SCHEMA_VERSION } from '../db/content-schema-version';
 import type { ContentFiles } from './content-files';
 
 // 하나라도 비어 있으면 레슨을 진행할 수 없는 테이블
-const REQUIRED_TABLES = ['lexeme', 'verse_text', 'chunk', 'usage_example', 'lesson', 'lesson_verse', 'lesson_step'];
+const REQUIRED_TABLES = ['lexeme', 'verse_text', 'chunk', 'usage_example', 'path', 'lesson', 'lesson_verse', 'lesson_step'];
 
 export function readKgVersion(files: ContentFiles, name: string): Promise<number> {
   return files.read(name, async (db) => {

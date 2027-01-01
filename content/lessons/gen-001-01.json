@@ -1,25 +1,28 @@
 {
   "lesson": {
     "id": "gen-001-01",
-    "translation_id": "engwebp",
-    "path_id": "genesis-1",
+    "path_id": "comfort-courage",
     "seq": 1,
+    "level": 1,
     "title_ko": "맨 처음에",
     "est_seconds": 240
   },
   "verses": [
     {
       "verse_id": "Gen.1.1",
+      "translation_id": "engwebp",
       "text": "In the beginning, God created the heavens and the earth.",
       "tokens": ["In", "the", "beginning", "God", "created", "the", "heavens", "and", "the", "earth"],
-      "ko_gloss": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
+      "excerpt": { "token_start": 0, "token_end": 9 },
+      "excerpt_ko": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
+      "krv": "태초에 하나님이 천지를 창조하시니라",
       "audio_url": null
     }
   ],
   "lexemes": [
     { "lemma": "in the beginning", "kind": "chunk", "cefr": "A2", "register": "everyday", "ko_meaning": "처음에, 초기에" },
     { "lemma": "create", "kind": "word", "pos": "verb", "cefr": "A2", "register": "everyday", "ko_meaning": "창조하다, 만들어 내다" },
-    { "lemma": "the heavens", "kind": "chunk", "cefr": "B1", "register": "literary", "ko_meaning": "하늘 (문어적 표현)" },
+    { "lemma": "the heavens", "kind": "chunk", "cefr": "B1", "register": "literary", "ko_meaning": "하늘" },
     { "lemma": "earth", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "땅, 지구" },
     { "lemma": "the sky", "kind": "chunk", "cefr": "A1", "register": "everyday", "ko_meaning": "하늘" }
   ],
@@ -43,52 +46,31 @@
     }
   ],
   "steps": [
-    {
-      "type": "warmup",
-      "payload": {
-        "allow_skip_known": true,
-        "cards": [
-          { "lemma": "in the beginning", "mode": "audio_to_meaning", "choices_ko": ["처음에, 초기에", "결국에는", "그 사이에", "갑자기"], "answer_index": 0 },
-          { "lemma": "create", "mode": "audio_to_meaning", "choices_ko": ["창조하다, 만들어 내다", "파괴하다", "발견하다", "나누다"], "answer_index": 0 },
-          { "lemma": "the heavens", "mode": "audio_to_meaning", "choices_ko": ["하늘 (문어적 표현)", "바다", "무거운 것", "천사들"], "answer_index": 0 },
-          { "lemma": "earth", "mode": "audio_to_meaning", "choices_ko": ["땅, 지구", "귀", "동쪽", "초기"], "answer_index": 0 }
-        ]
-      }
-    },
-    {
-      "type": "decode",
-      "payload": { "verse_id": "Gen.1.1", "gloss_hidden_by_default": true, "min_listens": 1 }
-    },
-    {
-      "type": "assemble",
-      "payload": {
-        "tasks": [
-          {
-            "mode": "word_bank",
-            "prompt_ko": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
-            "verse_id": "Gen.1.1",
-            "distractors": ["made", "sky", "world"]
-          },
-          {
-            "mode": "cloze",
-            "text_with_blank": "In the beginning, God ____ the heavens and the earth.",
-            "target_lemma": "create",
-            "choices": ["created", "create", "creating", "creates"],
-            "answer_index": 0
-          }
-        ]
-      }
-    },
-    {
-      "type": "transfer",
-      "payload": {
-        "target_lemma": "in the beginning",
-        "check": {
-          "mode": "cloze",
-          "text_with_blank": "____ ____ ____, the class was hard, but it got easier.",
-          "answer_tokens": ["In", "the", "beginning"]
-        }
-      }
-    }
+    { "type": "warmup", "payload": { "allow_skip_known": true, "match": true, "cards": [
+      { "lemma": "in the beginning", "mode": "audio_to_meaning", "choices_ko": ["처음에, 초기에", "결국, 마침내", "그동안, 그사이에", "갑자기, 느닷없이"], "answer_index": 0 },
+      { "lemma": "create", "mode": "audio_to_meaning", "choices_ko": ["창조하다, 만들어 내다", "파괴하다, 부수다", "발견하다, 찾아내다", "나누다, 가르다"], "answer_index": 0 },
+      { "lemma": "the heavens", "mode": "audio_to_meaning", "choices_ko": ["하늘", "바다", "무거운 것", "천사들"], "answer_index": 0 },
+      { "lemma": "earth", "mode": "audio_to_meaning", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "answer_index": 0 }
+    ] } },
+    { "type": "decode", "payload": { "verse_id": "Gen.1.1", "min_listens": 1 } },
+    { "type": "assemble", "payload": { "tasks": [
+      { "mode": "cloze", "text_with_blank": "In the beginning, God ____ the heavens and the earth.", "target_lemma": "create", "choices": ["created", "create", "creating", "creates"], "answer_index": 0 },
+      { "mode": "translate_ko", "verse_id": "Gen.1.1",
+        "blocks": ["맨 처음에", "하나님께서", "하늘과", "땅을", "창조하셨다"],
+        "distractors": ["바다를", "나누셨다"],
+        "accepted_orders": [[1, 0, 2, 3, 4], [0, 2, 3, 1, 4], [1, 2, 3, 0, 4], [2, 3, 0, 1, 4], [2, 3, 1, 0, 4]],
+        "ko_chunks": [
+          { "lemma": "in the beginning", "block_start": 0, "block_end": 0 },
+          { "lemma": "the heavens", "block_start": 2, "block_end": 2 },
+          { "lemma": "earth", "block_start": 3, "block_end": 3 },
+          { "lemma": "create", "block_start": 4, "block_end": 4 }
+        ] },
+      { "mode": "word_bank", "verse_id": "Gen.1.1", "distractors": ["was", "sea", "day"] }
+    ] } },
+    { "type": "transfer", "payload": { "target_lemma": "in the beginning", "check": {
+      "mode": "cloze",
+      "text_with_blank": "____ ____ ____, the class was hard, but it got easier.",
+      "answer_tokens": ["In", "the", "beginning"]
+    } } }
   ]
 }

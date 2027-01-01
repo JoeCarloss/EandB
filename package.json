@@ -32,7 +32,9 @@
     "ios": "expo run:ios",
     "test": "jest",
     "typecheck": "tsc --noEmit",
+    "fetch:sources": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/fetch-sources.ts",
     "build:content": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/build-content.ts",
+    "build:content:dev": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/build-content.ts --dev",
     "build:release": "node --experimental-strip-types --disable-warning=ExperimentalWarning tools/build-release.ts"
   },
   "private": true,

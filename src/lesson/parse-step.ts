@@ -4,7 +4,7 @@
  */
 export type Step =
   | { type: 'warmup'; canSkip: boolean; cards: WarmupCard[] }
-  | { type: 'decode'; verseId: string; glossHidden: boolean; minListens: number }
+  | { type: 'decode'; verseId: string; minListens: number }
   | { type: 'assemble'; tasks: AssembleTask[] }
   | { type: 'transfer'; lexemeId: number; text: string; answerTokens: string[] };
 
@@ -15,8 +15,11 @@ interface WarmupCard {
 }
 
 type AssembleTask =
-  | { mode: 'word_bank'; verseId: string; promptKo: string; distractors: string[] }
+  | { mode: 'word_bank'; verseId: string; distractors: string[] }
   | { mode: 'cloze'; lexemeId: number; text: string; choices: string[]; answerIndex: number };
+
+/** 콘텐츠에는 있지만 아직 화면이 없는 문제. M5c에서 화면을 만들 때까지 건너뛴다. */
+const UPCOMING_TASKS = ['translate_ko', 'listen_build'];
 
 /** 기대한 형식이 아니면 어느 항목이 문제인지 알려주는 읽기 도구 */
 class Reader {
@@ -69,29 +72,26 @@ export function parseStep(type: string, payloadJson: string): Step {
       return {
         type,
         verseId: payload.string('verse_id'),
-        glossHidden: payload.boolean('gloss_hidden_by_default'),
         minListens: payload.integer('min_listens'),
       };
     case 'assemble':
       return {
         type,
-        tasks: payload.objects('tasks').map((task): AssembleTask => {
+        tasks: payload.objects('tasks').flatMap((task): AssembleTask[] => {
           const mode = task.string('mode');
+          if (UPCOMING_TASKS.includes(mode)) return [];
           if (mode === 'word_bank') {
-            return {
-              mode,
-              verseId: task.string('verse_id'),
-              promptKo: task.string('prompt_ko'),
-              distractors: task.strings('distractors'),
-            };
+            return [{ mode, verseId: task.string('verse_id'), distractors: task.strings('distractors') }];
           }
           if (mode === 'cloze') {
-            return {
-              mode,
-              lexemeId: task.integer('target_lexeme_id'),
-              text: task.string('text_with_blank'),
-              ...task.choices('choices'),
-            };
+            return [
+              {
+                mode,
+                lexemeId: task.integer('target_lexeme_id'),
+                text: task.string('text_with_blank'),
+                ...task.choices('choices'),
+              },
+            ];
           }
           throw new Error(`assemble: 알 수 없는 문제 유형 "${mode}"`);
         }),

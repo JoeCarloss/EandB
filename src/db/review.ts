@@ -11,17 +11,19 @@ export const REVIEW_SESSION_SIZE = 10;
 export interface ReviewCard {
   lexemeId: number;
   lemma: string;
+  /** 소리로 읽을 말 */
+  speechText: string;
   choices: string[];
   answerIndex: number;
 }
 
 /** 표현마다 레슨의 warmup 카드를 찾아 둔다. 사람이 고른 오답 보기를 복습에서도 쓰기 위함이다. */
-async function loadWarmupCards(db: Db): Promise<Map<number, Omit<ReviewCard, 'lemma'>>> {
+async function loadWarmupCards(db: Db): Promise<Map<number, Omit<ReviewCard, 'lemma' | 'speechText'>>> {
   const rows = await db.getAllAsync<{ payloadJson: string }>(
     "SELECT payload_json AS payloadJson FROM content.lesson_step WHERE type = 'warmup' ORDER BY id",
     [],
   );
-  const cards = new Map<number, Omit<ReviewCard, 'lemma'>>();
+  const cards = new Map<number, Omit<ReviewCard, 'lemma' | 'speechText'>>();
   for (const { payloadJson } of rows) {
     const step = parseStep('warmup', payloadJson);
     if (step.type !== 'warmup') continue;
@@ -33,17 +35,17 @@ async function loadWarmupCards(db: Db): Promise<Map<number, Omit<ReviewCard, 'le
 /** 오늘까지 만기인 카드 전부. 오래 밀린 것부터 나온다. */
 export async function loadDueCards(db: Db, today: LocalDate): Promise<ReviewCard[]> {
   // 조건은 domain/srs.ts의 isDue와 같아야 한다.
-  const due = await db.getAllAsync<{ lexemeId: number; lemma: string }>(
-    `SELECT l.id AS lexemeId, l.lemma
+  const due = await db.getAllAsync<{ lexemeId: number; lemma: string; speechText: string }>(
+    `SELECT l.id AS lexemeId, l.lemma, COALESCE(l.speech_text, l.lemma) AS speechText
      FROM user_lexeme_state s JOIN content.lexeme l ON l.id = s.lexeme_id
      WHERE s.status = 'learning' AND s.due_date <= ? AND l.deprecated = 0
      ORDER BY s.due_date, l.id`,
     [today],
   );
   const cards = await loadWarmupCards(db);
-  return due.flatMap(({ lexemeId, lemma }) => {
+  return due.flatMap(({ lexemeId, ...word }) => {
     const card = cards.get(lexemeId);
-    return card ? [{ ...card, lemma }] : [];
+    return card ? [{ ...card, ...word }] : [];
   });
 }
 

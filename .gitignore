@@ -45,3 +45,6 @@ yarn-error.*
 
 # npm run build:content 결과물
 /assets/content.db*
+
+# npm run fetch:sources로 내려받는 성경 원본. 개역한글은 해외 저작권이 미확인이라 올리지 않는다
+/content/source/

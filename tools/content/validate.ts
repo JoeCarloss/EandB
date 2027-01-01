@@ -1,7 +1,19 @@
-import type { ContentMeta, LessonSource, Step } from './types.ts';
+import { buildGraph, type LexemeGraph } from './lexeme-graph.ts';
+import type { ContentMeta, LessonSource, Lexeme, PathEntry, SourceTexts, Verse } from './types.ts';
+import { validateSteps } from './validate-steps.ts';
 
 const VERSE_ID = /^[1-3]?[A-Za-z]+\.\d+\.\d+$/;
 const LEMMA_KEYS = ['lemma', 'target_lemma'];
+const ENGLISH = ['engbsb', 'engwebp'];
+export const KOREAN = 'korrv';
+const LEVELS = [1, 2, 3];
+
+/** 검사에 필요한, 레슨 밖의 자료 */
+export interface Reference {
+  meta: ContentMeta;
+  paths: PathEntry[];
+  sourceTexts: SourceTexts;
+}
 
 /** payload 안 어디에 있든 주어진 키의 문자열 값을 모두 모은다. */
 function collectValues(value: unknown, keys: string[]): string[] {
@@ -12,12 +24,6 @@ function collectValues(value: unknown, keys: string[]): string[] {
   );
 }
 
-function countWarmupCards(steps: Step[]): number {
-  return steps
-    .filter((step) => step.type === 'warmup')
-    .reduce((sum, { payload }) => sum + (Array.isArray(payload.cards) ? payload.cards.length : 0), 0);
-}
-
 /** 청크가 속한 구절. 구절이 1개인 레슨에서는 verse_id를 생략할 수 있다. */
 export function findChunkVerse(source: LessonSource, chunk: LessonSource['chunks'][number]) {
   if (chunk.verse_id === undefined) {
@@ -26,21 +32,77 @@ export function findChunkVerse(source: LessonSource, chunk: LessonSource['chunks
   return source.verses.find((verse) => verse.verse_id === chunk.verse_id);
 }
 
-/** transfer 표현은 일상에서 쓸 수 있고, SLM 없이 보여줄 검수된 예문이 있어야 한다. */
-function validateTransfer(source: LessonSource, all: LessonSource[]): string[] {
-  return source.steps
-    .filter((step) => step.type === 'transfer')
-    .flatMap(({ payload }) => {
-      const lemma = payload.target_lemma;
-      const lexeme = all.flatMap((s) => s.lexemes).find((item) => item.lemma === lemma);
-      const hasExample = all
-        .flatMap((s) => s.usage_examples)
-        .some((example) => example.lemma === lemma && example.status === 'published');
-      return [
-        ...(lexeme?.register === 'biblical' ? [`transfer 표현 "${lemma}"는 성경 전용(biblical)임`] : []),
-        ...(hasExample ? [] : [`transfer 표현 "${lemma}"에 published 예문이 없음`]),
-      ];
-    });
+/** 문장부호를 뺀 단어. I'll, one's의 아포스트로피처럼 단어 안에 있는 것은 남긴다. */
+export const tokenize = (text: string): string[] =>
+  text
+    .split(/[\s—–]+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((word) => word !== '');
+
+const isRange = (start: number, end: number, length: number) =>
+  Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end < length;
+
+/** 본문이 원본과 한 글자라도 다르면 배포할 수 없다. */
+function validateVerse(verse: Verse, { meta, sourceTexts }: Reference): string[] {
+  const { verse_id: id, translation_id: translation, tokens, excerpt } = verse;
+  const errors: string[] = [];
+  if (!VERSE_ID.test(id)) errors.push(`구절 ID "${id}"가 "Gen.1.1" 형식이 아님`);
+  if (!ENGLISH.includes(translation)) {
+    errors.push(`${id}: 영어 번역본 "${translation}"을 쓸 수 없음 (${ENGLISH.join(', ')} 중 하나)`);
+  }
+  for (const [translationId, text] of [[translation, verse.text], [KOREAN, verse.krv]] as const) {
+    if (!meta.translations.some((t) => t.id === translationId)) errors.push(`번역본 "${translationId}"가 meta.json에 없음`);
+    const original = sourceTexts(translationId, id);
+    if (original === undefined) errors.push(`${id}: ${translationId} 원본에 이 절이 없음`);
+    else if (original !== text) errors.push(`${id}: ${translationId} 본문이 원본과 다름. 원본: "${original}"`);
+  }
+  if (tokens.join(' ') !== tokenize(verse.text).join(' ')) errors.push(`${id}: tokens가 본문의 단어와 다름`);
+  if (!isRange(excerpt?.token_start, excerpt?.token_end, tokens.length)) {
+    errors.push(`${id}: 구간 ${excerpt?.token_start}~${excerpt?.token_end}가 잘못됨 (토큰 ${tokens.length}개)`);
+  }
+  if (!verse.excerpt_ko?.trim()) errors.push(`${id}: 구간 해석(excerpt_ko)이 없음`);
+  return errors;
+}
+
+function validateChunks(source: LessonSource): string[] {
+  return source.chunks.flatMap((chunk) => {
+    const verse = findChunkVerse(source, chunk);
+    if (!verse) return [`청크 "${chunk.surface}"의 구절을 찾을 수 없음 (verse_id 확인)`];
+    const { token_start: start, token_end: end } = chunk;
+    if (!isRange(start, end, verse.tokens.length)) {
+      return [`청크 "${chunk.surface}"의 토큰 범위 ${start}~${end}가 잘못됨 (토큰 ${verse.tokens.length}개)`];
+    }
+    const actual = verse.tokens.slice(start, end + 1).join(' ');
+    const isOutside = start < verse.excerpt?.token_start || end > verse.excerpt?.token_end;
+    return [
+      ...(actual === chunk.surface ? [] : [`청크 "${chunk.surface}"가 해당 위치의 토큰 "${actual}"와 다름`]),
+      ...(isOutside && chunk.is_core !== false ? [`핵심 청크 "${chunk.surface}"가 구간 밖에 있음`] : []),
+    ];
+  });
+}
+
+function validateLexeme(lexeme: Lexeme): string[] {
+  return [
+    ...(lexeme.lemma.includes('~') && !lexeme.speech_text
+      ? [`표현 "${lexeme.lemma}"에 소리로 읽을 speech_text가 없음`]
+      : []),
+    ...(/[()（）]/.test(lexeme.ko_meaning ?? '')
+      ? [`표현 "${lexeme.lemma}"의 뜻 "${lexeme.ko_meaning}"에 꼬리표가 있음. 쓰임새는 register로 적음`]
+      : []),
+  ];
+}
+
+/** transfer 표현은 일상에서 쓸 수 있고, SLM 없이 보여줄 예문이 있어야 한다. published인지는 승인 검사가 본다. */
+function validateTransfer(source: LessonSource, all: LessonSource[], graph: LexemeGraph): string[] {
+  return source.steps.flatMap((step) => {
+    if (step.type !== 'transfer') return [];
+    const lemma = step.payload.target_lemma;
+    const hasExample = all.flatMap((s) => s.usage_examples).some((example) => example.lemma === lemma);
+    return [
+      ...(graph.lexemes.get(lemma)?.register === 'biblical' ? [`transfer 표현 "${lemma}"는 성경 전용(biblical)임`] : []),
+      ...(hasExample ? [] : [`transfer 표현 "${lemma}"에 예문이 없음`]),
+    ];
+  });
 }
 
 /** 학습 기록이 남는 표현은 모두 warmup 카드가 있어야 한다. 복습에서 그 카드를 다시 쓴다. */
@@ -57,92 +119,70 @@ function validateReviewCards(source: LessonSource, all: LessonSource[]): string[
 }
 
 /** 레슨 하나를 검사한다. */
-function validateLesson(source: LessonSource, all: LessonSource[], meta: ContentMeta): string[] {
-  const knownLemmas = new Set(all.flatMap((s) => s.lexemes.map((lexeme) => lexeme.lemma)));
+function validateLesson(
+  source: LessonSource,
+  all: LessonSource[],
+  graph: LexemeGraph,
+  reference: Reference,
+): string[] {
+  const { lesson } = source;
   const errors: string[] = [];
-
-  if (!meta.translations.some((t) => t.id === source.lesson.translation_id)) {
-    errors.push(`번역본 "${source.lesson.translation_id}"가 meta.json에 없음`);
+  if (!LEVELS.includes(lesson.level)) errors.push(`등급 ${lesson.level}이 1~3이 아님`);
+  if (!reference.paths.some((path) => path.id === lesson.path_id)) {
+    errors.push(`주제 "${lesson.path_id}"가 paths.json에 없음`);
+  }
+  for (const { text, level } of source.usage_examples) {
+    if (level !== undefined && !LEVELS.includes(level)) errors.push(`예문 "${text}"의 등급 ${level}이 1~3이 아님`);
   }
 
-  const verseIds = new Set(source.verses.map((verse) => verse.verse_id));
-  for (const id of verseIds) {
-    if (!VERSE_ID.test(id)) errors.push(`구절 ID "${id}"가 "Gen.1.1" 형식이 아님`);
-  }
-
-  for (const chunk of source.chunks) {
-    const verse = findChunkVerse(source, chunk);
-    if (!verse) {
-      errors.push(`청크 "${chunk.surface}"의 구절을 찾을 수 없음 (verse_id 확인)`);
-      continue;
-    }
-    const { token_start: start, token_end: end } = chunk;
-    const inRange =
-      Number.isInteger(start) &&
-      Number.isInteger(end) &&
-      start >= 0 &&
-      start <= end &&
-      end < verse.tokens.length;
-    if (!inRange) {
-      errors.push(
-        `청크 "${chunk.surface}"의 토큰 범위 ${start}~${end}가 잘못됨 (토큰 ${verse.tokens.length}개)`,
-      );
-      continue;
-    }
-    const actual = verse.tokens.slice(start, end + 1).join(' ');
-    if (actual !== chunk.surface) {
-      errors.push(`청크 "${chunk.surface}"가 해당 위치의 토큰 "${actual}"와 다름`);
-    }
-  }
-
-  const references = [
+  const lemmas = [
     ...source.relations.flatMap((relation) => [relation.from, relation.to]),
     ...source.chunks.map((chunk) => chunk.lemma),
     ...source.usage_examples.map((example) => example.lemma),
     ...collectValues(source.steps, LEMMA_KEYS),
   ];
-  for (const lemma of new Set(references)) {
-    if (!knownLemmas.has(lemma)) errors.push(`lemma "${lemma}"가 어느 레슨에도 정의되지 않음`);
+  for (const lemma of new Set(lemmas)) {
+    if (!graph.lexemes.has(lemma)) errors.push(`lemma "${lemma}"가 어느 레슨에도 정의되지 않음`);
   }
+  const verseIds = new Set(source.verses.map((verse) => verse.verse_id));
   for (const id of new Set(collectValues(source.steps, ['verse_id']))) {
     if (!verseIds.has(id)) errors.push(`스텝이 레슨에 없는 구절 "${id}"를 참조함`);
   }
 
-  const cards = countWarmupCards(source.steps);
-  if (cards < 3 || cards > 5) errors.push(`warmup 카드가 ${cards}개임 (3~5개여야 함)`);
-
-  errors.push(...validateTransfer(source, all), ...validateReviewCards(source, all));
-
-  return errors.map((message) => `${source.lesson.id}: ${message}`);
+  errors.push(
+    ...source.verses.flatMap((verse) => validateVerse(verse, reference)),
+    ...validateChunks(source),
+    ...source.lexemes.flatMap(validateLexeme),
+    ...validateSteps(source, graph),
+    ...validateTransfer(source, all, graph),
+    ...validateReviewCards(source, all),
+  );
+  return errors.map((message) => `${lesson.id}: ${message}`);
 }
 
-/** 같은 항목이 여러 레슨에 나오면 내용이 같아야 한다. 다르면 어느 쪽이 맞는지 알 수 없다. */
-function findConflicts<T>(label: string, items: T[], keyOf: (item: T) => string): string[] {
+const findDuplicates = (items: string[]) => [...new Set(items.filter((item, i) => items.indexOf(item) !== i))];
+
+/** 같은 표현이 여러 레슨에 나오면 내용이 같아야 한다. 다르면 어느 쪽이 맞는지 알 수 없다. */
+function findConflicts(lexemes: Lexeme[]): string[] {
   const seen = new Map<string, string>();
   const conflicts = new Set<string>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const content = JSON.stringify(Object.entries(item as object).sort());
-    if ((seen.get(key) ?? content) !== content) conflicts.add(key);
-    seen.set(key, content);
+  for (const lexeme of lexemes) {
+    const content = JSON.stringify(Object.entries(lexeme).sort());
+    if ((seen.get(lexeme.lemma) ?? content) !== content) conflicts.add(lexeme.lemma);
+    seen.set(lexeme.lemma, content);
   }
-  return [...conflicts].map((key) => `${label} "${key}"의 내용이 레슨마다 다름`);
+  return [...conflicts].map((lemma) => `표현 "${lemma}"의 내용이 레슨마다 다름`);
 }
 
-/** 모든 레슨을 검사해 오류 메시지를 돌려준다. 문제가 없으면 빈 배열. */
-export function validateLessons(sources: LessonSource[], meta: ContentMeta): string[] {
-  const lexemes = sources.flatMap((source) => source.lexemes);
-  const lessonIds = sources.map((source) => source.lesson.id);
+/** 모든 레슨을 검사해 오류 메시지를 돌려준다. 문제가 없으면 빈 배열. 승인은 approval.ts가 검사한다. */
+export function validateLessons(sources: LessonSource[], reference: Reference): string[] {
+  const graph = buildGraph(sources);
   return [
-    ...lessonIds
-      .filter((id, index) => lessonIds.indexOf(id) !== index)
-      .map((id) => `레슨 ID "${id}"가 중복됨`),
-    ...findConflicts('표현', lexemes, (lexeme) => lexeme.lemma),
-    ...findConflicts(
-      '구절',
-      sources.flatMap((s) => s.verses.map((v) => ({ ...v, translation_id: s.lesson.translation_id }))),
-      (verse) => `${verse.verse_id} (${verse.translation_id})`,
+    ...findDuplicates(sources.map(({ lesson }) => lesson.id)).map((id) => `레슨 ID "${id}"가 중복됨`),
+    ...findDuplicates(sources.map(({ lesson }) => `${lesson.path_id} ${lesson.seq}`)).map(
+      (position) => `주제 안의 순서 "${position}"이 중복됨`,
     ),
-    ...sources.flatMap((source) => validateLesson(source, sources, meta)),
+    ...findConflicts(sources.flatMap((source) => source.lexemes)),
+    ...sources.flatMap((source) => validateLesson(source, sources, graph, reference)),
   ];
 }

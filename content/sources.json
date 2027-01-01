@@ -1,0 +1,22 @@
+[
+  {
+    "file": "vref.txt",
+    "url": "https://raw.githubusercontent.com/BibleNLP/ebible/2bde52b4c2cfd7056cf4ed07c48969647df79744/metadata/vref.txt",
+    "sha256": "a7575f550dd2260cf707f98c909a551f5b1ef9c0b52e1e3ccce96df1f2dba845"
+  },
+  {
+    "file": "eng-engbsb.txt",
+    "url": "https://raw.githubusercontent.com/BibleNLP/ebible/2bde52b4c2cfd7056cf4ed07c48969647df79744/corpus/eng-engbsb.txt",
+    "sha256": "27feb8808721820237c478f57b1c2af5e46d22f4c25613d0ad7d54de7bca9545"
+  },
+  {
+    "file": "eng-engwebp.txt",
+    "url": "https://raw.githubusercontent.com/BibleNLP/ebible/2bde52b4c2cfd7056cf4ed07c48969647df79744/corpus/eng-engwebp.txt",
+    "sha256": "a9cbd39e2cf499d3dde45ac5c8991b257137e8e57fa89c1ce2508c87fedc3611"
+  },
+  {
+    "file": "kor-korean.osis.xml",
+    "url": "https://raw.githubusercontent.com/seven1m/open-bibles/3c3298f0e12b14f279c3080851e07745d8403d0a/kor-korean.osis.xml",
+    "sha256": "fa55e0dcd7ee1dd3cced563b1e3108c01c6bd774f095a3e773996c4b0a2e7f24"
+  }
+]

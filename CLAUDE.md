@@ -21,11 +21,11 @@
 ## 절대 규칙 (위반 시 데이터가 망가진다)
 
 - **lexeme ID 불변**: `content/lexeme-ids.json`(ID 대장)에 한 번 발급된 ID는 변경·재사용 금지. 항목 삭제 대신 `deprecated: true`. 사용자 학습 기록이 이 ID를 참조한다.
-- **레슨 ID 불변**: `content/lesson-ids.json`(레슨 ID 대장, M5a에서 추가)에 발급된 ID는 변경·재사용 금지. 사용자의 완료 기록이 이 ID를 참조한다.
-- **폐기한 표현도 content.db에 남긴다**: 레슨에서 뺀 표현은 `content/retired-lexemes.json`으로 옮긴다. 빠지면 그 표현을 배운 사용자가 콘텐츠를 업데이트하지 못한다. (M5a에서 구현)
+- **레슨 ID 불변**: `content/lesson-ids.json`(레슨 ID 대장)에 발급된 ID는 변경·재사용 금지. 사용자의 완료 기록이 이 ID를 참조한다.
+- **폐기한 표현도 content.db에 남긴다**: 레슨에서 뺀 표현은 `content/retired-lexemes.json`으로 옮긴다. 빠지면 그 표현을 배운 사용자가 콘텐츠를 업데이트하지 못한다.
 - **콘텐츠 DB와 사용자 DB 분리**: `content.db`는 읽기 전용이며 통째로 교체된다. 사용자 데이터는 `user.db`에만 쓴다. content.db에 쓰기 금지.
 - **성경 본문 수정 금지**: BSB, WEB, 개역한글 모두 원문 그대로 저장·표시한다. 발췌는 이어진 구간만 가능하고 출처와 "일부"임을 표시한다. 두 영어 번역을 한 절 안에서 섞지 않는다. 쉬운 말로 바꾼 문장이나 생성 문장은 `usage_example`에만 두고, 화면에서 성경 본문과 구분해 표시한다.
-- **본문은 원본 데이터와 완전히 일치해야 한다**: 레슨 원본의 영어와 개역한글 본문을 빌드 스크립트가 원본 파일과 대조한다. (M5a에서 구현)
+- **본문은 원본 데이터와 완전히 일치해야 한다**: 레슨 원본의 영어와 개역한글 본문을 빌드 스크립트가 원본 파일과 대조한다.
 - **한국어의 출처**: 절 전체는 개역한글판 원문을 쓴다. 구간 해석, 뜻풀이, 설명은 자체 작성하며 기존 번역본의 문장을 옮겨 오지 않는다. 개역개정 등 저작권이 있는 번역본은 쓰지 않는다.
 - **개역한글 전체 파일을 저장소에 올리지 않는다**: 해외 저작권이 미확인이고 저장소가 공개이기 때문이다.
 - **검수를 마친 레슨만 배포한다**: `usage_example.status`가 `published`가 아닌 예문은 content.db에 넣지 않는다. AI가 1차로 검수하고 사용자가 최종 승인한다. 승인 기록은 사용자가 승인했을 때만 적으며, Claude가 대신 승인하지 않는다.
@@ -46,11 +46,12 @@ src/
 content/
   lessons/*.json     레슨 원본 (사람이 편집하는 곳)
   lexeme-ids.json    ID 대장
-  lesson-ids.json    레슨 ID 대장 (M5a)
-  retired-lexemes.json  폐기한 표현의 정의 (M5a)
-  paths.json         주제 이름과 순서 (M5a)
+  lesson-ids.json    레슨 ID 대장
+  retired-lexemes.json  폐기한 표현의 정의
+  paths.json         주제 이름과 순서
   drafts/            검수 전 초안. 빌드하지 않음
-  source/            내려받은 성경 원본. git에 넣지 않음 (M5a)
+  sources.json       성경 원본의 주소와 해시
+  source/            내려받은 성경 원본. git에 넣지 않음
   analysis/          난이도 분석 결과 (M5b)
 tools/
   build-content.ts   content/ → content.db 빌드 스크립트
@@ -62,7 +63,9 @@ docs/SPEC.md
 
 ```
 npm test                    단위 테스트
-npm run build:content       content.db 생성
+npm run fetch:sources       성경 원본 내려받기 (빌드 전에 한 번)
+npm run build:content       content.db 생성. 승인한 레슨만
+npm run build:content:dev   content.db 생성. 미승인 레슨도 포함 (개발용, 배포 금지)
 npx expo run:android        Android 개발 빌드 실행
 npx expo run:ios            iOS 개발 빌드 실행
 npx tsc --noEmit            타입 검사

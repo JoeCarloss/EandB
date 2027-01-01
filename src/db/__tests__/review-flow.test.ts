@@ -31,7 +31,8 @@ test('틀린 표현은 당일이 아니라 다음 날 복습에 나온다', asyn
     {
       lexemeId: 2,
       lemma: 'create',
-      choices: ['창조하다, 만들어 내다', '파괴하다', '발견하다', '나누다'],
+      speechText: 'create',
+      choices: ['창조하다, 만들어 내다', '파괴하다, 부수다', '발견하다, 찾아내다', '나누다, 가르다'],
       answerIndex: 0,
     },
   ]);
@@ -86,8 +87,13 @@ test('마치지 않은 첫 레슨이 오늘의 레슨이고, 모두 마치면 �
     id: LESSON, verseId: 'Gen.1.1', book: 'Gen', chapter: 1, isCompleted: false,
   });
   await completeLesson(db, LESSON, 50, day(10));
+  expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
+  await completeLesson(db, 'matt-005-13', 50, day(10));
   expect((await loadHome(db, day(10))).todayLesson).toBeNull();
-  expect(await loadLessons(db)).toMatchObject([{ id: LESSON, isCompleted: true }]);
+  expect(await loadLessons(db)).toMatchObject([
+    { id: LESSON, isCompleted: true },
+    { id: 'matt-005-13', isCompleted: true },
+  ]);
 });
 
 test('학습 중인 단어와 다음 복습일을 보여준다', async () => {

@@ -1,0 +1,64 @@
+{
+  "lesson": {
+    "id": "matt-005-13",
+    "path_id": "love-wisdom",
+    "seq": 2,
+    "level": 1,
+    "title_ko": "세상의 소금",
+    "est_seconds": 240
+  },
+  "verses": [
+    {
+      "verse_id": "Matt.5.13",
+      "translation_id": "engbsb",
+      "text": "You are the salt of the earth. But if the salt loses its savor, how can it be made salty again? It is no longer good for anything, except to be thrown out and trampled by men.",
+      "tokens": ["You", "are", "the", "salt", "of", "the", "earth", "But", "if", "the", "salt", "loses", "its", "savor", "how", "can", "it", "be", "made", "salty", "again", "It", "is", "no", "longer", "good", "for", "anything", "except", "to", "be", "thrown", "out", "and", "trampled", "by", "men"],
+      "excerpt": { "token_start": 0, "token_end": 6 },
+      "excerpt_ko": "너희는 세상의 소금이다.",
+      "krv": "너희는 세상의 소금이니 소금이 만일 그 맛을 잃으면 무엇으로 짜게 하리요 후에는 아무 쓸데 없어 다만 밖에 버리워 사람에게 밟힐 뿐이니라",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    { "lemma": "salt", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "소금" },
+    { "lemma": "earth", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "땅, 지구" },
+    { "lemma": "the salt of the earth", "kind": "idiom", "register": "everyday", "ko_meaning": "선량하고 믿음직한 사람" }
+  ],
+  "relations": [
+    { "from": "salt", "to": "the salt of the earth", "type": "modern_idiom" }
+  ],
+  "chunks": [
+    { "lemma": "the salt of the earth", "surface": "the salt of the earth", "token_start": 2, "token_end": 6,
+      "note_ko": "오늘날에는 꾸밈없고 선량한 사람을 칭찬할 때 씁니다." }
+  ],
+  "usage_examples": [
+    {
+      "lemma": "the salt of the earth",
+      "text": "My grandparents are the salt of the earth.",
+      "ko_gloss": "우리 조부모님은 정말 선량한 분들이에요.",
+      "source": "human",
+      "status": "draft"
+    }
+  ],
+  "steps": [
+    { "type": "warmup", "payload": { "allow_skip_known": true, "match": true, "cards": [
+      { "lemma": "salt", "mode": "audio_to_meaning", "choices_ko": ["소금", "설탕", "모래", "물"], "answer_index": 0 },
+      { "lemma": "earth", "mode": "audio_to_word", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "choices_en": ["earth", "ear", "east", "heart"], "answer_index": 0 },
+      { "lemma": "the salt of the earth", "mode": "audio_to_meaning", "choices_ko": ["선량하고 믿음직한 사람", "부유하고 유명한 사람", "게으르고 무책임한 사람", "엄격하고 차가운 사람"], "answer_index": 0 }
+    ] } },
+    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1 } },
+    { "type": "assemble", "payload": { "tasks": [
+      { "mode": "cloze", "text_with_blank": "You are the ____ of the earth.", "target_lemma": "salt", "choices": ["salt", "salty", "salted", "saltier"], "answer_index": 0 },
+      { "mode": "translate_ko", "verse_id": "Matt.5.13",
+        "blocks": ["너희는", "세상의", "소금이다"], "distractors": ["바다의", "설탕이다"],
+        "ko_chunks": [{ "lemma": "the salt of the earth", "block_start": 1, "block_end": 2 }] },
+      { "mode": "listen_build", "verse_id": "Matt.5.13" },
+      { "mode": "word_bank", "verse_id": "Matt.5.13", "distractors": ["sugar", "sea", "is"] }
+    ] } },
+    { "type": "transfer", "payload": { "target_lemma": "the salt of the earth", "idiom": true, "check": {
+      "mode": "cloze",
+      "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
+      "answer_tokens": ["the", "salt", "of", "the", "earth"]
+    } } }
+  ]
+}

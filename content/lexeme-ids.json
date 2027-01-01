@@ -3,5 +3,7 @@
   {"id":2,"lemma":"create"},
   {"id":3,"lemma":"the heavens"},
   {"id":4,"lemma":"earth"},
-  {"id":5,"lemma":"the sky"}
+  {"id":5,"lemma":"the sky"},
+  {"id":6,"lemma":"salt"},
+  {"id":7,"lemma":"the salt of the earth"}
 ]

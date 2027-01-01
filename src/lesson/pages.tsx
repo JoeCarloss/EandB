@@ -6,7 +6,7 @@ import { findWrongLexemeIds, gradeTokens, type GradeResult } from '../domain/gra
 import { shuffle } from '../domain/shuffle';
 import { Button } from '../ui/Button';
 import { colors } from '../ui/theme';
-import { Choice, Feedback, PageFrame, SourceLabel, SpeechNotice, WordTiles } from './components';
+import { BibleLabel, Choice, Feedback, ModernLabel, PageFrame, SpeechNotice, WordTiles } from './components';
 import { segmentVerse } from './segment-verse';
 import type { LessonChunk, LessonPage } from './types';
 import { useSpeech } from './use-speech';
@@ -57,7 +57,7 @@ export function WarmupPage({ page, onAnswer, onNext }: QuestionProps<'warmup'>) 
       }
     >
       <Text style={styles.instruction}>소리를 듣고 뜻을 고르세요</Text>
-      <Button label="듣기" variant="secondary" onPress={() => speak(page.lemma)} />
+      <Button label="듣기" variant="secondary" onPress={() => speak(page.speechText)} />
       <SpeechNotice failed={failed} />
       {/* 철자는 답한 뒤에 보여준다. 소리를 낼 수 없으면 풀 수 있도록 미리 보여준다. */}
       <Text style={styles.lemma}>{answered || failed ? page.lemma : ' '}</Text>
@@ -79,7 +79,7 @@ export function DecodePage({ page, onNext }: PageProps<'decode'>) {
   const { verse } = page;
   const { speak, failed } = useSpeech();
   const [listens, setListens] = useState(0);
-  const [showGloss, setShowGloss] = useState(!page.glossHidden);
+  const [showGloss, setShowGloss] = useState(false);
   const [selected, setSelected] = useState<LessonChunk | null>(null);
 
   const listen = () => {
@@ -92,7 +92,7 @@ export function DecodePage({ page, onNext }: PageProps<'decode'>) {
     <PageFrame
       footer={<Button label="다음" disabled={listens < page.minListens} onPress={onNext} />}
     >
-      <SourceLabel kind="bible" />
+      <BibleLabel translationId={verse.translationId} />
       <Text style={styles.reference}>{formatReference(verse.id)}</Text>
       <Text style={styles.verse}>
         {segmentVerse(verse).map(({ text, chunk }, index) =>
@@ -117,7 +117,7 @@ export function DecodePage({ page, onNext }: PageProps<'decode'>) {
         variant="text"
         onPress={() => setShowGloss((shown) => !shown)}
       />
-      {showGloss && <Text style={styles.gloss}>{verse.koGloss}</Text>}
+      {showGloss && <Text style={styles.gloss}>{verse.excerptKo}</Text>}
       {selected ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{selected.lemma}</Text>
@@ -133,15 +133,15 @@ export function DecodePage({ page, onNext }: PageProps<'decode'>) {
 
 /** 3단계: 단어 블록을 순서대로 놓아 구절을 만든다. */
 export function WordBankPage({ page, onAnswer, onNext }: QuestionProps<'word_bank'>) {
-  const { verse } = page;
-  const [words] = useState(() => shuffle([...verse.tokens, ...page.distractors]));
+  const { excerpt } = page;
+  const [words] = useState(() => shuffle([...excerpt.tokens, ...page.distractors]));
   const [selected, setSelected] = useState<number[]>([]);
   const [result, setResult] = useState<GradeResult | null>(null);
   const [willReview, setWillReview] = useState(false);
 
   const check = () => {
-    const graded = gradeTokens(verse.tokens, selected.map((index) => words[index]!));
-    const coreChunks = verse.chunks.filter((chunk) => chunk.isCore);
+    const graded = gradeTokens(excerpt.tokens, selected.map((index) => words[index]!));
+    const coreChunks = excerpt.chunks.filter((chunk) => chunk.isCore);
     const wrongIds = new Set(findWrongLexemeIds(graded.wrongPositions, coreChunks));
     const lexemeIds = [...new Set(coreChunks.map((chunk) => chunk.lexemeId))];
     setResult(graded);
@@ -165,7 +165,7 @@ export function WordBankPage({ page, onAnswer, onNext }: QuestionProps<'word_ban
       <Text style={styles.instruction}>단어를 순서대로 눌러 문장을 만드세요</Text>
       <Text style={styles.prompt}>{page.promptKo}</Text>
       <WordTiles words={words} selected={selected} disabled={result !== null} onChange={setSelected} />
-      {result && <Feedback errorType={result.errorType} answer={verse.text} willReview={willReview} />}
+      {result && <Feedback errorType={result.errorType} answer={excerpt.text} willReview={willReview} />}
     </PageFrame>
   );
 }
@@ -191,7 +191,7 @@ export function ClozePage({ page, onAnswer, onNext }: QuestionProps<'cloze'>) {
   return (
     <PageFrame footer={result && <Button label="계속" onPress={onNext} />}>
       <Text style={styles.instruction}>빈칸에 들어갈 단어를 고르세요</Text>
-      <SourceLabel kind="bible" />
+      <BibleLabel translationId={page.translationId} />
       <Text style={styles.verse}>{page.text}</Text>
       {choices.map((choice) => (
         <Choice
@@ -212,7 +212,7 @@ export function ExamplePage({ page, onNext }: PageProps<'example'>) {
   const { speak, failed } = useSpeech();
   return (
     <PageFrame footer={<Button label="문제 풀기" onPress={onNext} />}>
-      <SourceLabel kind="modern" />
+      <ModernLabel />
       <Text style={styles.lemma}>{page.lemma}</Text>
       <View style={styles.card}>
         <Text style={styles.verse}>{page.example.text}</Text>
@@ -249,7 +249,7 @@ export function TransferCheckPage({ page, onAnswer, onNext }: QuestionProps<'tra
       }
     >
       <Text style={styles.instruction}>빈칸에 들어갈 표현을 만드세요</Text>
-      <SourceLabel kind="modern" />
+      <ModernLabel />
       <Text style={styles.verse}>{page.text}</Text>
       <WordTiles words={words} selected={selected} disabled={result !== null} onChange={setSelected} />
       {result && (

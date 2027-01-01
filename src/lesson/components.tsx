@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 
 import type { ErrorType } from '../domain/grading';
 import { colors } from '../ui/theme';
+import { translationName } from './verse-reference';
 
 /** 모든 페이지의 공통 틀. 내용은 스크롤되고 버튼은 아래에 고정된다. */
 export function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
@@ -14,13 +15,15 @@ export function PageFrame({ children, footer }: { children: ReactNode; footer: R
   );
 }
 
-/** 성경 본문과 현대 예문을 구분하는 표시 */
-export function SourceLabel({ kind }: { kind: 'bible' | 'modern' }) {
-  return (
-    <Text style={[styles.sourceLabel, kind === 'modern' && styles.modernLabel]}>
-      {kind === 'bible' ? '성경 본문 · WEB' : '현대 회화 예문'}
-    </Text>
-  );
+/** 성경 본문에 번역본 이름을 붙인다. 번역본을 모르면 이름을 빼고, 다른 이름을 붙이지 않는다. */
+export function BibleLabel({ translationId }: { translationId: string | null }) {
+  const name = translationId && translationName(translationId);
+  return <Text style={styles.sourceLabel}>{name ? `성경 본문 · ${name}` : '성경 본문'}</Text>;
+}
+
+/** 성경 본문이 아님을 알리는 표시 */
+export function ModernLabel() {
+  return <Text style={[styles.sourceLabel, styles.modernLabel]}>현대 회화 예문</Text>;
 }
 
 /** iOS는 무음 모드에서 TTS 소리가 나지 않는다. */

@@ -1,15 +1,15 @@
 // content.db 스키마. docs/SPEC.md 4.1절과 같아야 한다.
 // 앱이 읽는 구조가 바뀌면 SCHEMA_VERSION을 올린다.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = `
 CREATE TABLE meta (
-  key    TEXT PRIMARY KEY,           -- 'kg_version', 'schema_version'
+  key    TEXT PRIMARY KEY,           -- 'kg_version', 'schema_version', 개발용이면 'unapproved'
   value  TEXT NOT NULL
 );
 
 CREATE TABLE translation (
-  id            TEXT PRIMARY KEY,    -- 'engwebp'
+  id            TEXT PRIMARY KEY,    -- 'engbsb' | 'engwebp' | 'korrv'
   name          TEXT NOT NULL,
   lang          TEXT NOT NULL,
   license_type  TEXT NOT NULL,       -- 'public_domain' | 'licensed'
@@ -28,9 +28,8 @@ CREATE TABLE verse_text (
   verse_id        TEXT NOT NULL REFERENCES verse(id),
   translation_id  TEXT NOT NULL REFERENCES translation(id),
   text            TEXT NOT NULL,
-  tokens_json     TEXT NOT NULL,     -- 문장부호 제외 토큰 배열
+  tokens_json     TEXT,              -- 문장부호 제외 토큰 배열. 영어 본문만 채움
   audio_url       TEXT,
-  ko_gloss        TEXT,              -- 자체 번역
   UNIQUE (verse_id, translation_id)
 );
 
@@ -43,13 +42,14 @@ CREATE TABLE lexeme (                -- KG 노드이자 SRS 단위. ID 불변
   register    TEXT NOT NULL DEFAULT 'everyday',  -- 'everyday' | 'literary' | 'biblical'
   ko_meaning  TEXT NOT NULL,
   audio_url   TEXT,
+  speech_text TEXT,                  -- 소리로 읽을 말. NULL이면 lemma를 읽음
   deprecated  INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE lexeme_relation (       -- KG 엣지
   from_id  INTEGER NOT NULL REFERENCES lexeme(id),
   to_id    INTEGER NOT NULL REFERENCES lexeme(id),
-  type     TEXT NOT NULL,            -- 'everyday_equivalent' | 'synonym' | 'collocation' | 'grammar_pattern' | 'confusable'
+  type     TEXT NOT NULL,            -- 'everyday_equivalent' | 'synonym' | 'collocation' | 'grammar_pattern' | 'confusable' | 'modern_idiom' | 'topic_extension'
   PRIMARY KEY (from_id, to_id, type)
 );
 
@@ -70,24 +70,54 @@ CREATE TABLE usage_example (         -- 검수된 현대 예문. SLM 폴백용
   text        TEXT NOT NULL,
   ko_gloss    TEXT NOT NULL,
   audio_url   TEXT,
+  level       INTEGER,               -- 1 초급 | 2 중급 | 3 상급. NULL이면 구분 없음
   source      TEXT NOT NULL,         -- 'human' | 'llm'
   status      TEXT NOT NULL DEFAULT 'draft'  -- 'draft' | 'reviewed' | 'published'
 );
 
+CREATE TABLE path (                  -- 주제 묶음
+  id        TEXT PRIMARY KEY,
+  title_ko  TEXT NOT NULL,
+  seq       INTEGER NOT NULL UNIQUE  -- 화면에 나오는 순서. id의 글자 순서로 정렬하지 않는다
+);
+
 CREATE TABLE lesson (
-  id              TEXT PRIMARY KEY,  -- 'gen-001-01'
-  translation_id  TEXT NOT NULL REFERENCES translation(id),
-  path_id         TEXT NOT NULL,
-  seq             INTEGER NOT NULL,
-  title_ko        TEXT NOT NULL,
-  est_seconds     INTEGER
+  id           TEXT PRIMARY KEY,     -- 'gen-001-01'
+  path_id      TEXT NOT NULL REFERENCES path(id),
+  seq          INTEGER NOT NULL,     -- 주제 안의 순서
+  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급. 구간 기준
+  title_ko     TEXT NOT NULL,
+  est_seconds  INTEGER
 );
 
 CREATE TABLE lesson_verse (
-  lesson_id  TEXT NOT NULL REFERENCES lesson(id),
-  verse_id   TEXT NOT NULL REFERENCES verse(id),
-  seq        INTEGER NOT NULL,
+  lesson_id       TEXT NOT NULL REFERENCES lesson(id),
+  verse_id        TEXT NOT NULL REFERENCES verse(id),
+  seq             INTEGER NOT NULL,
+  translation_id  TEXT NOT NULL REFERENCES translation(id),  -- 'engbsb' | 'engwebp'
+  token_start     INTEGER NOT NULL,  -- 구간 시작. 절 전체 기준 위치
+  token_end       INTEGER NOT NULL,  -- 포함 범위
+  excerpt_ko      TEXT NOT NULL,     -- 구간의 자체 해석
+  ko_note         TEXT,              -- 영어와 개역한글이 어긋날 때의 보충 설명
   PRIMARY KEY (lesson_id, verse_id)
+);
+
+CREATE TABLE verse_meta (            -- 절 전체 기준의 난이도
+  verse_id        TEXT NOT NULL REFERENCES verse(id),
+  translation_id  TEXT NOT NULL REFERENCES translation(id),
+  auto_level      INTEGER,           -- 규칙으로 계산한 등급. 범위 밖이면 NULL
+  level_override  INTEGER,           -- 사람이 조정한 등급. 있으면 이 값이 우선
+  word_count      INTEGER NOT NULL,
+  is_complete     INTEGER NOT NULL,  -- 마침표·물음표·느낌표로 끝나는가
+  PRIMARY KEY (verse_id, translation_id)
+);
+
+CREATE TABLE verse_tag (
+  verse_id  TEXT NOT NULL REFERENCES verse(id),
+  tag       TEXT NOT NULL,           -- 'famous' | 'idiom_source' | 'famous_chapter'
+  source    TEXT NOT NULL,           -- 'bg2025' | 'curated' 등
+  rank      INTEGER,
+  PRIMARY KEY (verse_id, tag, source)
 );
 
 CREATE TABLE lesson_step (

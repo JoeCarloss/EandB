@@ -2,10 +2,23 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { assignLexemeIds, findMissingLemmas, validateLedger } from './lexeme-ids.ts';
+import { validateApproval } from './approval.ts';
+import { addLessonIds, validateLessonIds } from './lesson-ids.ts';
+import { buildGraph, pickWrongWords, type LexemeGraph } from './lexeme-graph.ts';
+import { assignLexemeIds, findMissingLemmas, validateLedger, validateRetired } from './lexeme-ids.ts';
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schema.ts';
-import type { ContentMeta, LessonSource, LexemeIdEntry } from './types.ts';
-import { findChunkVerse, validateLessons } from './validate.ts';
+import { loadSourceTexts } from './source-texts.ts';
+import type {
+  ContentMeta,
+  LessonIdEntry,
+  LessonSource,
+  Lexeme,
+  LexemeIdEntry,
+  PathEntry,
+  SourceTexts,
+  Step,
+} from './types.ts';
+import { findChunkVerse, KOREAN, validateLessons } from './validate.ts';
 
 function readJson<T>(path: string): T {
   try {
@@ -28,17 +41,45 @@ export function replaceLemmas(value: unknown, idOf: (lemma: string) => number): 
   );
 }
 
-function writeDatabase(
-  path: string,
-  sources: LessonSource[],
-  meta: ContentMeta,
-  ledger: LexemeIdEntry[],
-): void {
-  const entries = new Map(ledger.map((entry) => [entry.lemma, entry]));
+/** 원본에서 생략할 수 있는 영어 보기와 오답 블록을 채운다. 앱은 항상 값이 있다고 보고 읽는다. */
+function fillDefaults(step: Step, graph: LexemeGraph): Step {
+  if (step.type === 'warmup') {
+    const cards = step.payload.cards.map((card) =>
+      card.mode === 'audio_to_word' && !card.choices_en
+        ? { ...card, choices_en: [card.lemma, ...pickWrongWords(card.lemma, graph)] }
+        : card,
+    );
+    return { ...step, payload: { ...step.payload, cards } };
+  }
+  if (step.type === 'assemble') {
+    const { tasks } = step.payload;
+    const filled = tasks.map((task) => {
+      if (task.mode !== 'listen_build' || task.distractors) return task;
+      const same = tasks.find((other) => other.mode === 'word_bank' && other.verse_id === task.verse_id);
+      return { ...task, distractors: same?.mode === 'word_bank' ? same.distractors : [] };
+    });
+    return { ...step, payload: { tasks: filled } };
+  }
+  return step;
+}
+
+interface DatabaseContent {
+  sources: LessonSource[];
+  retired: Lexeme[];
+  paths: PathEntry[];
+  meta: ContentMeta;
+  ledger: LexemeIdEntry[];
+  isUnapproved: boolean;
+}
+
+function writeDatabase(path: string, content: DatabaseContent): void {
+  const { sources, retired, paths, meta, ledger, isUnapproved } = content;
+  const graph = buildGraph(sources);
+  const ids = new Map(ledger.map((entry) => [entry.lemma, entry.id]));
   const idOf = (lemma: string): number => {
-    const entry = entries.get(lemma);
-    if (!entry) throw new Error(`"${lemma}"의 ID가 없음`);
-    return entry.id;
+    const id = ids.get(lemma);
+    if (id === undefined) throw new Error(`"${lemma}"의 ID가 없음`);
+    return id;
   };
 
   const db = new DatabaseSync(path);
@@ -50,6 +91,7 @@ function writeDatabase(
     const insertMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     insertMeta.run('kg_version', String(meta.kg_version));
     insertMeta.run('schema_version', String(SCHEMA_VERSION));
+    if (isUnapproved) insertMeta.run('unapproved', '1');
 
     const insertTranslation = db.prepare(
       'INSERT INTO translation (id, name, lang, license_type, attribution) VALUES (?, ?, ?, ?, ?)',
@@ -61,10 +103,11 @@ function writeDatabase(
     // 표현을 먼저 모두 넣는다. 다른 레슨에 정의된 표현을 참조할 수 있기 때문이다.
     // 여러 레슨에 나온 같은 항목은 내용이 같다는 것을 검증했으므로 한 번만 넣는다.
     const insertLexeme = db.prepare(
-      `INSERT OR IGNORE INTO lexeme (id, lemma, kind, pos, cefr, register, ko_meaning, audio_url, deprecated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO lexeme
+         (id, lemma, kind, pos, cefr, register, ko_meaning, audio_url, speech_text, deprecated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const lexeme of sources.flatMap((source) => source.lexemes)) {
+    const addLexeme = (lexeme: Lexeme, deprecated: 0 | 1) =>
       insertLexeme.run(
         idOf(lexeme.lemma),
         lexeme.lemma,
@@ -74,16 +117,21 @@ function writeDatabase(
         lexeme.register ?? 'everyday',
         lexeme.ko_meaning,
         lexeme.audio_url ?? null,
-        entries.get(lexeme.lemma)?.deprecated ? 1 : 0,
+        lexeme.speech_text ?? null,
+        deprecated,
       );
-    }
+    for (const lexeme of sources.flatMap((source) => source.lexemes)) addLexeme(lexeme, 0);
+    for (const lexeme of retired) addLexeme(lexeme, 1);
+
+    const insertPath = db.prepare('INSERT INTO path (id, title_ko, seq) VALUES (?, ?, ?)');
+    for (const entry of paths) insertPath.run(entry.id, entry.title_ko, entry.seq);
 
     const insertVerse = db.prepare(
       'INSERT OR IGNORE INTO verse (id, book, chapter, verse) VALUES (?, ?, ?, ?)',
     );
     const insertVerseText = db.prepare(
-      `INSERT INTO verse_text (verse_id, translation_id, text, tokens_json, audio_url, ko_gloss)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO verse_text (verse_id, translation_id, text, tokens_json, audio_url)
+       VALUES (?, ?, ?, ?, ?)`,
     );
     const findVerseText = db.prepare(
       'SELECT id FROM verse_text WHERE verse_id = ? AND translation_id = ?',
@@ -99,15 +147,17 @@ function writeDatabase(
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertExample = db.prepare(
-      `INSERT INTO usage_example (lexeme_id, text, ko_gloss, audio_url, source, status)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO usage_example (lexeme_id, text, ko_gloss, audio_url, level, source, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertLesson = db.prepare(
-      `INSERT INTO lesson (id, translation_id, path_id, seq, title_ko, est_seconds)
+      `INSERT INTO lesson (id, path_id, seq, level, title_ko, est_seconds)
        VALUES (?, ?, ?, ?, ?, ?)`,
     );
     const insertLessonVerse = db.prepare(
-      'INSERT INTO lesson_verse (lesson_id, verse_id, seq) VALUES (?, ?, ?)',
+      `INSERT INTO lesson_verse
+         (lesson_id, verse_id, seq, translation_id, token_start, token_end, excerpt_ko, ko_note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertStep = db.prepare(
       'INSERT INTO lesson_step (lesson_id, seq, type, payload_json) VALUES (?, ?, ?, ?)',
@@ -117,9 +167,9 @@ function writeDatabase(
       const { lesson } = source;
       insertLesson.run(
         lesson.id,
-        lesson.translation_id,
         lesson.path_id,
         lesson.seq,
+        lesson.level,
         lesson.title_ko,
         lesson.est_seconds ?? null,
       );
@@ -128,19 +178,27 @@ function writeDatabase(
       source.verses.forEach((verse, index) => {
         const [book, chapter, number] = verse.verse_id.split('.');
         insertVerse.run(verse.verse_id, book, Number(chapter), Number(number));
-        const existing = findVerseText.get(verse.verse_id, lesson.translation_id);
-        const verseTextId =
-          existing?.id ??
-          insertVerseText.run(
-            verse.verse_id,
-            lesson.translation_id,
-            verse.text,
-            JSON.stringify(verse.tokens),
-            verse.audio_url ?? null,
-            verse.ko_gloss ?? null,
-          ).lastInsertRowid;
-        verseTextIds.set(verse.verse_id, Number(verseTextId));
-        insertLessonVerse.run(lesson.id, verse.verse_id, index + 1);
+        // 본문은 원본과 같다는 것을 검증했으므로, 다른 레슨이 이미 넣은 절이면 그대로 쓴다.
+        insertVerseText.run(
+          verse.verse_id,
+          verse.translation_id,
+          verse.text,
+          JSON.stringify(verse.tokens),
+          verse.audio_url ?? null,
+        );
+        insertVerseText.run(verse.verse_id, KOREAN, verse.krv, null, null);
+        const verseText = findVerseText.get(verse.verse_id, verse.translation_id)!;
+        verseTextIds.set(verse.verse_id, Number(verseText.id));
+        insertLessonVerse.run(
+          lesson.id,
+          verse.verse_id,
+          index + 1,
+          verse.translation_id,
+          verse.excerpt.token_start,
+          verse.excerpt.token_end,
+          verse.excerpt_ko,
+          verse.ko_note ?? null,
+        );
       });
 
       for (const relation of source.relations) {
@@ -168,13 +226,14 @@ function writeDatabase(
           example.text,
           example.ko_gloss,
           example.audio_url ?? null,
+          example.level ?? null,
           example.source,
           example.status,
         );
       }
 
       source.steps.forEach((step, index) => {
-        insertStep.run(lesson.id, index + 1, step.type, JSON.stringify(replaceLemmas(step.payload, idOf)));
+        insertStep.run(lesson.id, index + 1, step.type, JSON.stringify(replaceLemmas(fillDefaults(step, graph).payload, idOf)));
       });
     }
 
@@ -190,24 +249,46 @@ export interface BuildResult {
   newLexemes: LexemeIdEntry[];
 }
 
+export interface BuildOptions {
+  /** 개발용. 승인과 published 검사를 건너뛰고 DB에 표시를 남긴다. */
+  allowUnapproved?: boolean;
+  /** 본문을 대조할 원본. 없으면 contentDir/source의 파일을 읽는다. */
+  sourceTexts?: SourceTexts;
+}
+
+const writeLines = (path: string, entries: object[]) =>
+  writeFileSync(path, `[\n${entries.map((entry) => `  ${JSON.stringify(entry)}`).join(',\n')}\n]\n`);
+
 /** contentDir의 원본을 검증하고 outputPath에 content.db를 만든다. 오류가 있으면 아무것도 바꾸지 않는다. */
-export function buildContent(contentDir: string, outputPath: string): BuildResult {
+export function buildContent(
+  contentDir: string,
+  outputPath: string,
+  { allowUnapproved = false, sourceTexts = loadSourceTexts(contentDir) }: BuildOptions = {},
+): BuildResult {
   const lessonsDir = join(contentDir, 'lessons');
   const ledgerPath = join(contentDir, 'lexeme-ids.json');
+  const lessonLedgerPath = join(contentDir, 'lesson-ids.json');
   const meta = readJson<ContentMeta>(join(contentDir, 'meta.json'));
+  const paths = readJson<PathEntry[]>(join(contentDir, 'paths.json'));
+  const retired = readJson<Lexeme[]>(join(contentDir, 'retired-lexemes.json'));
   // 대장이 없을 때 새로 만들면 모든 ID가 다시 발급되므로, 파일이 없으면 실패하게 둔다.
   const ledger = readJson<LexemeIdEntry[]>(ledgerPath);
+  const lessonLedger = readJson<LessonIdEntry[]>(lessonLedgerPath);
   const sources = readdirSync(lessonsDir)
     .filter((name) => name.endsWith('.json'))
     .sort()
     .map((name) => readJson<LessonSource>(join(lessonsDir, name)));
 
   const lemmas = new Set(sources.flatMap((source) => source.lexemes.map((lexeme) => lexeme.lemma)));
+  const lessonIds = sources.map((source) => source.lesson.id);
   const errors = [
     ...(sources.length === 0 ? [`${lessonsDir}에 레슨이 없음`] : []),
     ...validateLedger(ledger),
     ...findMissingLemmas(ledger, lemmas),
-    ...validateLessons(sources, meta),
+    ...validateRetired(ledger, retired, lemmas),
+    ...validateLessonIds(lessonLedger, lessonIds),
+    ...validateLessons(sources, { meta, paths, sourceTexts }),
+    ...(allowUnapproved ? [] : sources.flatMap(validateApproval)),
   ];
   if (errors.length > 0) {
     throw new Error(`콘텐츠 검증 실패 (${errors.length}건)\n- ${errors.join('\n- ')}`);
@@ -215,17 +296,23 @@ export function buildContent(contentDir: string, outputPath: string): BuildResul
 
   const nextLedger = assignLexemeIds(ledger, lemmas);
   const newLexemes = nextLedger.slice(ledger.length);
+  const nextLessonLedger = addLessonIds(lessonLedger, lessonIds);
 
   mkdirSync(dirname(outputPath), { recursive: true });
   const temporaryPath = `${outputPath}.tmp`;
   rmSync(temporaryPath, { force: true });
   try {
-    writeDatabase(temporaryPath, sources, meta, nextLedger);
+    writeDatabase(temporaryPath, {
+      sources,
+      retired,
+      paths,
+      meta,
+      ledger: nextLedger,
+      isUnapproved: allowUnapproved,
+    });
     // 대장을 먼저 저장한다. 반대 순서면 대장에 없는 ID가 든 DB가 남을 수 있다.
-    if (newLexemes.length > 0) {
-      const lines = nextLedger.map((entry) => `  ${JSON.stringify(entry)}`);
-      writeFileSync(ledgerPath, `[\n${lines.join(',\n')}\n]\n`);
-    }
+    if (newLexemes.length > 0) writeLines(ledgerPath, nextLedger);
+    if (nextLessonLedger.length > lessonLedger.length) writeLines(lessonLedgerPath, nextLessonLedger);
     renameSync(temporaryPath, outputPath);
   } finally {
     if (existsSync(temporaryPath)) rmSync(temporaryPath);

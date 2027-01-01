@@ -7,7 +7,7 @@
 
 `docs/SPEC-ADDENDUM-02.md`도 반영했다(2027-01-01). 그 문서의 `보류` 항목은 아직 정하지 않았으므로 구현하지 않고, 회화 관련 `나중` 항목은 첫 10개를 검수한 뒤 다시 정한다.
 
-**구현 상태**: 앱과 빌드 도구는 아직 이전 형식(WEB 단일, 자체 번역 `ko_gloss`)과 이전 레슨 방식(문제 유형 4가지, 해석 보기)으로 동작한다. 4.1절과 5절의 새 형식은 M5a~M5e에서 구현한다.
+**구현 상태**: M5a까지 마쳤다. 4.1절의 구조와 5절의 형식, 빌드 검사는 구현되어 있다. 앱 화면은 아직 이전 레슨 방식(문제 유형 4가지, 해석 보기)이며 새 문제 유형은 M5c에서 만든다. 그때까지 `translate_ko`와 `listen_build`는 앱이 건너뛴다.
 
 ---
 
@@ -503,7 +503,7 @@ CREATE TABLE lesson_event (          -- M5e. 추가 전용. 완주 시간과 이
 | `kor-korean.osis.xml` (개역한글판) | github.com/seven1m/open-bibles | **포함하지 않음** (해외 저작권 미확인) |
 | `cefrj-vocabulary-profile-1.5.csv` | github.com/openlanguageprofiles/olp-en-cefrj | 포함하지 않음 |
 
-- `content/source/`에 내려받는 스크립트와 파일의 해시만 저장소에 둔다. 해시가 다르면 중단해, 원본이 바뀐 줄 모르고 대조하는 일을 막는다
+- `npm run fetch:sources`가 `content/source/`에 내려받는다. 저장소에는 주소와 해시(`content/sources.json`)만 둔다. 주소는 특정 커밋으로 고정하고, 해시가 다르면 중단해 원본이 바뀐 줄 모르고 대조하는 일을 막는다
 - 절 좌표는 USFM(`GEN 1:1`)이므로 OSIS(`Gen.1.1`)로 바꾼다. `<range>`로 표시된 줄은 앞 절에 합쳐진 절이므로 건너뛴다
 - 세 본문이 모두 있는 절만 쓴다. 절 구분이 다르다고 의심되면 검수 대상으로 표시한다
 
@@ -516,10 +516,11 @@ CREATE TABLE lesson_event (          -- M5e. 추가 전용. 완주 시간과 이
    - 추가 검증(M5a): 영어 번역본이 `engbsb`나 `engwebp`인지, `text`와 `krv`가 원본 데이터와 완전히 같은지, 구간 범위가 토큰 길이 안인지, `excerpt_ko`가 있는지, 조립 문제에 쓰는 청크가 모두 구간 안에 있는지, `level`이 1~3인지, `path_id`가 `paths.json`에 있는지, 예문이 모두 `published`인지
    - 문제 검증(M5a): 네 단계가 순서대로 한 번씩 있는지, 오답 보기가 3개 이상이고 겹치지 않는지, 정답 보기가 `ko_meaning`과 같은지, 뜻과 보기에 꼬리표가 없는지, `synonym`이나 `everyday_equivalent`로 이은 표현이 오답 보기나 오답 블록에 없는지, `~`가 든 표현에 `speech_text`가 있는지
    - 새 유형 검증(M5a): `translate_ko`와 `word_bank`가 절마다 하나씩 있고 `translate_ko`가 앞에 있는지, 한국어 블록을 이으면 공백과 문장부호를 빼고 `excerpt_ko`와 같은지, 오답 블록이 정답 블록과 겹치지 않는지, `accepted_orders`가 모든 블록을 한 번씩 쓰는지, `ko_chunks`의 범위와 표현이 맞는지, `match`를 쓴 레슨에 표현이 3개 이상인지, 영어 보기에 정답이나 동의 관계로 등록된 표현이 겹치지 않는지
+   - 함께 검사하는 것(M5a): `tokens`가 본문의 단어와 같은지, 한 주제 안에서 `seq`가 겹치지 않는지. 뜻과 보기에는 괄호를 쓰지 않는다. 꼬리표를 찾는 기준이 괄호이기 때문이다
    - 등록하지 않은 동의어는 빌드가 찾지 못한다. 검수 체크리스트로 확인한다
-   - 승인 검증(M5a): 최종 승인이 없거나 해시가 다르면 빌드를 중단한다. 개발용 명령만 이 검사와 `published` 검사를 건너뛰고, 만든 DB의 `meta`에 `unapproved`를 적는다. 배포용 빌드는 항상 검사한다
+   - 승인 검증(M5a): 최종 승인이 없거나 해시가 다르면 빌드를 중단한다. 개발용 명령(`npm run build:content:dev`)만 이 검사와 `published` 검사를 건너뛰고, 만든 DB의 `meta`에 `unapproved`를 적는다. 배포용 빌드는 항상 검사한다
 5. `meta` 테이블에 `kg_version`, `schema_version`을 기록한다. `kg_version`과 번역본 정보는 `content/meta.json`에서 읽고, `schema_version`은 `tools/content/schema.ts`에 둔다.
-6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시하고, 표현의 정의를 `content/retired-lexemes.json`으로 옮긴다. 빌드는 이 표현을 `deprecated = 1`로 `content.db`에 넣는다. 빠뜨리면 그 표현을 배운 사용자의 앱이 새 콘텐츠를 거부하므로(6절 스모크 테스트) 빌드를 중단한다. (M5a. **지금 빌드는 넣지 않는다**)
+6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시하고, 표현의 정의를 `content/retired-lexemes.json`으로 옮긴다. 빌드는 이 표현을 `deprecated = 1`로 `content.db`에 넣는다. 빠뜨리면 그 표현을 배운 사용자의 앱이 새 콘텐츠를 거부하므로(6절 스모크 테스트) 빌드를 중단한다. (M5a)
 7. 구절이 2개 이상인 레슨은 청크마다 `verse_id`를 적는다. 토큰 위치가 어느 구절의 것인지 구분해야 하기 때문이다.
 8. 레슨 ID는 `content/lesson-ids.json` 대장에 기록한다. 대장에 있는 레슨이 사라지면 빌드를 중단하고, 의도한 삭제는 `deprecated: true`로 표시한다. 사용자의 완료 기록이 레슨 ID를 참조하기 때문이다. (M5a)
 9. 결과물은 `assets/content.db`다. 원본에서 다시 만들 수 있으므로 git에 넣지 않는다.
@@ -602,7 +603,7 @@ interface ExampleRequest {
 ```
 
 구현은 두 가지다.
-- `FallbackGenerator`: `usage_example`에서 `status = 'published'`인 예문을 반환. M3부터 사용
+- `FallbackGenerator`: `usage_example`에서 `status = 'published'`인 예문을 반환. 개발용 빌드(`unapproved`)에서만 검수 전 예문도 보여준다. M3부터 사용
 - `SlmGenerator`: SLM으로 생성 후 검증 게이트 통과 시 반환, 2회 실패 시 `FallbackGenerator`에 위임. M6에서 구현
 
 레슨 플레이어는 인터페이스만 알고 구현체를 모른다. SLM 유무와 관계없이 같은 코드로 동작하게 하기 위함이다.

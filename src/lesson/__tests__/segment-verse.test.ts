@@ -1,4 +1,4 @@
-import { segmentVerse } from '../segment-verse';
+import { cutExcerpt, segmentVerse } from '../segment-verse';
 import type { LessonChunk } from '../types';
 
 const chunk = (tokenStart: number, tokenEnd: number): LessonChunk => ({
@@ -36,4 +36,29 @@ test('문장부호를 사이에 둔 표현과 겹치는 표현도 원문을 지�
 
 test('본문에 없는 토큰이 있으면 실패한다', () => {
   expect(() => segmentVerse({ text: 'a b', tokens: ['a', 'c'], chunks: [] })).toThrow('"c"');
+});
+
+describe('구간 잘라 내기', () => {
+  const cut = (text: string, tokens: string[], tokenStart: number, tokenEnd: number, chunks: LessonChunk[] = []) =>
+    cutExcerpt({
+      id: 'Gen.1.1', translationId: 'engbsb', text, tokens, chunks, excerpt: { tokenStart, tokenEnd }, excerptKo: '',
+    });
+
+  test('절 전체면 원문과 같다', () => {
+    expect(cut(verse.text, verse.tokens, 0, 9)).toMatchObject({ text: verse.text, tokens: verse.tokens });
+  });
+
+  test('구간 안의 표현만 남기고 위치를 구간 기준으로 바꾼다', () => {
+    const { text, tokens, chunks } = cut(verse.text, verse.tokens, 3, 6, [chunk(0, 2), chunk(5, 6), chunk(6, 7)]);
+    expect(text).toBe('God created the heavens');
+    expect(tokens).toEqual(['God', 'created', 'the', 'heavens']);
+    expect(chunks).toMatchObject([{ lexemeId: 5, tokenStart: 2, tokenEnd: 3 }]);
+  });
+
+  test('뒤에 붙은 문장부호는 포함하고, 다음 단어는 넣지 않는다', () => {
+    const text = '“Ask, and it will be given—seek.” He said.';
+    const tokens = ['Ask', 'and', 'it', 'will', 'be', 'given', 'seek', 'He', 'said'];
+    expect(cut(text, tokens, 0, 5).text).toBe('“Ask, and it will be given');
+    expect(cut(text, tokens, 0, 6).text).toBe('“Ask, and it will be given—seek.”');
+  });
 });

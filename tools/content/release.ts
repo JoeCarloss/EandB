@@ -4,16 +4,16 @@ import { join } from 'node:path';
 
 import { buildContent } from './build.ts';
 import { SCHEMA_VERSION } from './schema.ts';
-import type { ContentMeta } from './types.ts';
+import type { ContentMeta, SourceTexts } from './types.ts';
 
-/** 배포할 파일 두 개(콘텐츠 DB, 매니페스트)를 만든다. 올리는 일은 하지 않는다. */
-export function buildRelease(contentDir: string, outputDir: string, baseUrl: string) {
+/** 배포할 파일 두 개(콘텐츠 DB, 매니페스트)를 만든다. 승인은 항상 검사한다. 올리는 일은 하지 않는다. */
+export function buildRelease(contentDir: string, outputDir: string, baseUrl: string, sourceTexts?: SourceTexts) {
   const meta = JSON.parse(readFileSync(join(contentDir, 'meta.json'), 'utf8')) as ContentMeta;
   const fileName = `content-v${meta.kg_version}.db`;
   rmSync(outputDir, { recursive: true, force: true });
   mkdirSync(outputDir, { recursive: true });
   const building = join(outputDir, 'building.db');
-  buildContent(contentDir, building);
+  buildContent(contentDir, building, { sourceTexts });
   renameSync(building, join(outputDir, fileName));
 
   const bytes = readFileSync(join(outputDir, fileName));

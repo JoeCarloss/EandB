@@ -25,8 +25,9 @@ export async function loadLessons(db: Db): Promise<LessonListItem[]> {
        ON lv.lesson_id = l.id
       AND lv.seq = (SELECT MIN(seq) FROM content.lesson_verse WHERE lesson_id = l.id)
      JOIN content.verse v ON v.id = lv.verse_id
+     JOIN content.path h ON h.id = l.path_id
      LEFT JOIN lesson_progress p ON p.lesson_id = l.id
-     ORDER BY l.path_id, l.seq`,
+     ORDER BY h.seq, l.seq`,
     [],
   );
   return rows.map((row) => ({ ...row, isCompleted: row.isCompleted === 1 }));

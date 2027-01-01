@@ -8,13 +8,24 @@ export interface Lexeme {
   register?: 'everyday' | 'literary' | 'biblical';
   ko_meaning: string;
   audio_url?: string | null;
+  /** 소리로 읽을 말. lemma를 그대로 읽을 수 없을 때만 적는다. */
+  speech_text?: string;
 }
 
 export interface Verse {
   verse_id: string;
+  translation_id: string;
   text: string;
+  /** 절 전체의 토큰 */
   tokens: string[];
-  ko_gloss?: string;
+  /** 학습할 구간. 토큰 위치는 절 전체 기준이고 끝을 포함한다. */
+  excerpt: { token_start: number; token_end: number };
+  /** 구간의 자체 해석 */
+  excerpt_ko: string;
+  /** 개역한글 본문(절 전체) */
+  krv: string;
+  /** 영어와 개역한글이 어긋날 때의 보충 설명 */
+  ko_note?: string;
   audio_url?: string | null;
 }
 
@@ -30,17 +41,59 @@ export interface Chunk {
   note_ko?: string;
 }
 
-export interface Step {
-  type: 'warmup' | 'decode' | 'assemble' | 'transfer';
-  payload: Record<string, unknown>;
+export interface WarmupCard {
+  lemma: string;
+  mode: 'audio_to_meaning' | 'audio_to_word';
+  choices_ko: string[];
+  /** audio_to_word의 영어 보기. 없으면 빌드가 다른 표현에서 고른다. */
+  choices_en?: string[];
+  answer_index: number;
+}
+
+export type AssembleTask =
+  | { mode: 'cloze'; text_with_blank: string; target_lemma: string; choices: string[]; answer_index: number }
+  | {
+      mode: 'translate_ko';
+      verse_id: string;
+      blocks: string[];
+      distractors: string[];
+      /** 정답으로 인정할 다른 어순. blocks의 번호로 적는다. */
+      accepted_orders?: number[][];
+      /** 블록 범위(끝 포함)가 어느 표현에 해당하는지 */
+      ko_chunks: { lemma: string; block_start: number; block_end: number }[];
+    }
+  | { mode: 'listen_build'; verse_id: string; distractors?: string[] }
+  | { mode: 'word_bank'; verse_id: string; distractors: string[] };
+
+export type Step =
+  | { type: 'warmup'; payload: { allow_skip_known: boolean; match?: boolean; cards: WarmupCard[] } }
+  | { type: 'decode'; payload: { verse_id: string; min_listens: number } }
+  | { type: 'assemble'; payload: { tasks: AssembleTask[] } }
+  | {
+      type: 'transfer';
+      payload: {
+        target_lemma: string;
+        idiom?: boolean;
+        check: { mode: 'cloze'; text_with_blank: string; answer_tokens: string[] };
+      };
+    };
+
+/** 검수와 승인 기록. 승인은 사람이 했을 때만 적는다. */
+export interface Review {
+  checklist_version: number;
+  /** review를 뺀 레슨 내용의 해시. 승인 뒤에 내용이 바뀐 것을 찾는다. */
+  content_sha256: string;
+  ai: { reviewed_at: string };
+  approval: { reviewer: string; approved_at: string };
 }
 
 export interface LessonSource {
   lesson: {
     id: string;
-    translation_id: string;
     path_id: string;
     seq: number;
+    /** 1 초급 | 2 중급 | 3 상급 */
+    level: number;
     title_ko: string;
     est_seconds?: number;
   };
@@ -53,10 +106,19 @@ export interface LessonSource {
     text: string;
     ko_gloss: string;
     audio_url?: string | null;
+    level?: number;
     source: 'human' | 'llm';
     status: 'draft' | 'reviewed' | 'published';
   }[];
   steps: Step[];
+  review?: Review;
+}
+
+/** 주제. 화면에는 seq 순서로 나온다. */
+export interface PathEntry {
+  id: string;
+  title_ko: string;
+  seq: number;
 }
 
 export interface ContentMeta {
@@ -79,3 +141,12 @@ export interface LexemeIdEntry {
   lemma: string;
   deprecated?: boolean;
 }
+
+/** 레슨 ID 대장의 한 줄. 사용자의 완료 기록이 이 ID를 참조한다. */
+export interface LessonIdEntry {
+  id: string;
+  deprecated?: boolean;
+}
+
+/** 번역본과 절(OSIS)로 원본 본문을 찾는다. 없으면 undefined */
+export type SourceTexts = (translationId: string, verseId: string) => string | undefined;

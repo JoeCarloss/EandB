@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { buildContent } from '../../../tools/content/build';
 import { buildRelease } from '../../../tools/content/release';
 import { SCHEMA_VERSION } from '../../../tools/content/schema';
+import { approveAll, sourceTextsFrom } from '../../../tools/content/test-support/content-fixtures';
 import { CONTENT_SCHEMA_VERSION } from '../../db/content-schema-version';
 import { loadHome } from '../../db/overview';
 import { completeLesson, recordLessonAnswers } from '../../db/progress';
@@ -24,6 +25,8 @@ import { updateContent } from '../update-content';
 
 const CONTENT = join(__dirname, '../../../content');
 const LESSON = 'gen-001-01';
+const LAST_LESSON = 'matt-005-13';
+const sourceTexts = sourceTextsFrom(CONTENT);
 const DAY1 = new Date(2027, 0, 10, 9);
 
 let root: string; // 시험용 폴더 전체
@@ -96,10 +99,16 @@ const activeVersion = async (db: Db) =>
   (await db.getFirstAsync<{ value: string }>("SELECT value FROM content.meta WHERE key = 'kg_version'", []))?.value;
 const updateFiles = () => readdirSync(appDir).filter((name) => name.startsWith('content-'));
 
+/** content/의 복사본. 시험용으로 승인 표시를 하고 고친다. */
+function copyContent(name: string): string {
+  const dir = join(root, name);
+  cpSync(CONTENT, dir, { recursive: true, filter: (path) => !path.endsWith('/source') });
+  return dir;
+}
+
 /** 제목이 바뀐 새 버전을 배포한다. */
 function publish(version: number, edit: (dir: string) => void = () => {}) {
-  const dir = join(root, `source-${version}`);
-  cpSync(CONTENT, dir, { recursive: true });
+  const dir = copyContent(`source-${version}`);
   const change = (path: string, apply: (json: any) => void) => {
     const json = JSON.parse(readFileSync(join(dir, path), 'utf8'));
     apply(json);
@@ -108,7 +117,8 @@ function publish(version: number, edit: (dir: string) => void = () => {}) {
   change('meta.json', (meta) => { meta.kg_version = version; });
   change(`lessons/${LESSON}.json`, (source) => { source.lesson.title_ko = `버전 ${version}`; });
   edit(dir);
-  return buildRelease(dir, served, baseUrl);
+  approveAll(dir);
+  return buildRelease(dir, served, baseUrl, sourceTexts);
 }
 const editManifest = (changes: object) => {
   const path = join(served, 'manifest.json');
@@ -133,7 +143,7 @@ beforeEach(async () => {
   appDir = join(root, 'app');
   served = join(root, 'served');
   cutConnection = false;
-  buildContent(CONTENT, join(root, 'bundled.db'));
+  buildContent(copyContent('bundled'), join(root, 'bundled.db'), { allowUnapproved: true, sourceTexts });
   cpSync(join(root, 'bundled.db'), join(appDir, 'content.db'));
   server = createServer((request, response) => {
     const path = join(served, request.url!);
@@ -168,10 +178,44 @@ test('새 버전을 받으면 다음 실행부터 쓰고, 학습 기록은 그�
     expect(await activeVersion(db)).toBe('2');
     expect(await userData(db)).toEqual(before);
     const home = await loadHome(db, new Date(2027, 0, 11, 9));
-    expect(home).toMatchObject({ streak: 1, dueCount: 2, todayLesson: null });
+    expect(home).toMatchObject({ streak: 1, dueCount: 2, todayLesson: { id: LAST_LESSON } });
     expect((await loadDueCards(db, '2027-01-11')).map((card) => card.lemma)).toEqual(['in the beginning', 'create']);
   });
   expect(updateFiles()).toEqual(['content-v2.db']);
+});
+
+test('배운 표현이 폐기되어도 새 콘텐츠를 설치하고, 복습에는 내지 않는다', async () => {
+  const retire = (isDefinitionKept: boolean) => (dir: string) => {
+    const edit = (path: string, apply: (json: any) => unknown) => {
+      const file = join(dir, path);
+      writeFileSync(file, JSON.stringify(apply(JSON.parse(readFileSync(file, 'utf8')))));
+    };
+    const lesson = JSON.parse(readFileSync(join(dir, `lessons/${LAST_LESSON}.json`), 'utf8'));
+    const gone = lesson.lexemes.filter((lexeme: { lemma: string }) => lexeme.lemma !== 'earth');
+    const isGone = (lemma: string) => gone.some((lexeme: { lemma: string }) => lexeme.lemma === lemma);
+    rmSync(join(dir, `lessons/${LAST_LESSON}.json`));
+    edit('lesson-ids.json', (ids) => ids.map((e: { id: string }) => (e.id === LAST_LESSON ? { ...e, deprecated: true } : e)));
+    edit('lexeme-ids.json', (ids) => ids.map((e: { lemma: string }) => (isGone(e.lemma) ? { ...e, deprecated: true } : e)));
+    if (isDefinitionKept) edit('retired-lexemes.json', () => gone);
+  };
+  // 정의를 옮기지 않으면 배포 파일이 만들어지지 않는다.
+  expect(() => publish(2, retire(false))).toThrow('정의가 retired-lexemes.json에 없음');
+
+  publish(3, retire(true));
+  const before = await withApp(async (db) => {
+    await recordLessonAnswers(db, {
+      lessonId: LAST_LESSON, stepType: 'warmup', responseMs: 1,
+      answers: [{ lexemeId: 4, result: 'wrong' }, { lexemeId: 6, result: 'wrong' }, { lexemeId: 7, result: 'correct' }],
+    }, DAY1);
+    await completeLesson(db, LAST_LESSON, 50, DAY1);
+    expect(await update(db)).toEqual({ status: 'installed', version: 3 });
+    return userData(db);
+  });
+  await withApp(async (db) => {
+    expect(await activeVersion(db)).toBe('3');
+    expect(await userData(db)).toEqual(before);
+    expect((await loadDueCards(db, '2027-01-11')).map((card) => card.lemma)).toEqual(['earth']);
+  });
 });
 
 async function userData(db: Db) {
