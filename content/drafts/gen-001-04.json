@@ -1,0 +1,64 @@
+{
+  "lesson": { "id": "gen-001-04", "translation_id": "engwebp", "path_id": "genesis-1", "seq": 4, "title_ko": "빛과 어둠", "est_seconds": 240 },
+  "verses": [
+    {
+      "verse_id": "Gen.1.4",
+      "text": "God saw the light, and saw that it was good. God divided the light from the darkness.",
+      "tokens": ["God", "saw", "the", "light", "and", "saw", "that", "it", "was", "good", "God", "divided", "the", "light", "from", "the", "darkness"],
+      "ko_gloss": "하나님께서 빛을 보시고, 그것이 좋다는 것을 아셨다. 하나님께서는 빛을 어둠에서 갈라놓으셨다.",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    { "lemma": "see that", "kind": "chunk", "register": "everyday", "ko_meaning": "~라는 것을 보고 알다" },
+    { "lemma": "good", "kind": "word", "pos": "adjective", "cefr": "A1", "register": "everyday", "ko_meaning": "좋은" },
+    { "lemma": "divide", "kind": "word", "pos": "verb", "cefr": "A2", "register": "everyday", "ko_meaning": "나누다, 가르다" },
+    { "lemma": "darkness", "kind": "word", "pos": "noun", "cefr": "B1", "register": "everyday", "ko_meaning": "어둠" }
+  ],
+  "relations": [],
+  "chunks": [
+    { "lemma": "light", "surface": "light", "token_start": 3, "token_end": 3 },
+    { "lemma": "see that", "surface": "saw that", "token_start": 5, "token_end": 6, "note_ko": "saw는 see의 과거형입니다. see 뒤에 that이 오면 \"~라는 것을 보고 알다\"라는 뜻이 됩니다." },
+    { "lemma": "good", "surface": "good", "token_start": 9, "token_end": 9 },
+    { "lemma": "divide", "surface": "divided", "token_start": 11, "token_end": 11, "note_ko": "divide A from B는 \"A를 B에서 갈라놓다\"입니다. 일상 회화에서 둘을 떼어 놓는다고 할 때는 separate를 더 자주 씁니다." },
+    { "lemma": "light", "surface": "light", "token_start": 13, "token_end": 13 },
+    { "lemma": "darkness", "surface": "darkness", "token_start": 16, "token_end": 16, "note_ko": "dark(어두운) + -ness(상태를 나타내는 명사로 바꿈). kindness(친절)와 같은 짜임입니다." }
+  ],
+  "usage_examples": [
+    { "lemma": "see that", "text": "I saw that the door was open, so I went in.", "ko_gloss": "문이 열려 있는 걸 보고 안으로 들어갔어요.", "source": "llm", "status": "draft" }
+  ],
+  "steps": [
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          { "lemma": "see that", "mode": "audio_to_meaning", "choices_ko": ["~라는 것을 보고 알다", "~라고 말하다", "~라는 것을 잊다", "~이기를 바라다"], "answer_index": 0 },
+          { "lemma": "good", "mode": "audio_to_meaning", "choices_ko": ["좋은", "나쁜", "큰", "새로운"], "answer_index": 0 },
+          { "lemma": "divide", "mode": "audio_to_meaning", "choices_ko": ["나누다, 가르다", "합치다", "숨기다", "채우다"], "answer_index": 0 },
+          { "lemma": "darkness", "mode": "audio_to_meaning", "choices_ko": ["어둠", "아침", "그림자", "침묵"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "decode",
+      "payload": { "verse_id": "Gen.1.4", "gloss_hidden_by_default": true, "min_listens": 1 }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "tasks": [
+          { "mode": "word_bank", "prompt_ko": "하나님께서 빛을 보시고, 그것이 좋다는 것을 아셨다. 하나님께서는 빛을 어둠에서 갈라놓으셨다.", "verse_id": "Gen.1.4", "distractors": ["dark", "divide", "were"] },
+          { "mode": "cloze", "text_with_blank": "God ____ the light from the darkness.", "target_lemma": "divide", "choices": ["divided", "divide", "dividing", "division"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "transfer",
+      "payload": {
+        "target_lemma": "see that",
+        "check": { "mode": "cloze", "text_with_blank": "I ____ ____ you were busy, so I waited outside.", "answer_tokens": ["saw", "that"] }
+      }
+    }
+  ]
+}

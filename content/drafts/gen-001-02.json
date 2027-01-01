@@ -1,0 +1,73 @@
+{
+  "lesson": { "id": "gen-001-02", "translation_id": "engwebp", "path_id": "genesis-1", "seq": 2, "title_ko": "비어 있던 땅", "est_seconds": 240 },
+  "verses": [
+    {
+      "verse_id": "Gen.1.2",
+      "text": "The earth was formless and empty. Darkness was on the surface of the deep and God’s Spirit was hovering over the surface of the waters.",
+      "tokens": ["The", "earth", "was", "formless", "and", "empty", "Darkness", "was", "on", "the", "surface", "of", "the", "deep", "and", "God’s", "Spirit", "was", "hovering", "over", "the", "surface", "of", "the", "waters"],
+      "ko_gloss": "땅은 형태가 없고 텅 비어 있었다. 깊은 물의 표면은 어둠에 잠겨 있었고, 하나님의 영이 그 물 위를 맴돌고 있었다.",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    { "lemma": "formless", "kind": "word", "pos": "adjective", "register": "literary", "ko_meaning": "형태가 없는" },
+    { "lemma": "empty", "kind": "word", "pos": "adjective", "cefr": "A2", "register": "everyday", "ko_meaning": "텅 빈, 비어 있는" },
+    { "lemma": "on the surface", "kind": "chunk", "register": "everyday", "ko_meaning": "표면에, 겉으로 보기에는" },
+    { "lemma": "the deep", "kind": "chunk", "register": "literary", "ko_meaning": "깊은 바다, 깊은 물" },
+    { "lemma": "hover", "kind": "word", "pos": "verb", "cefr": "B2", "register": "everyday", "ko_meaning": "공중에 머물다, 맴돌다" }
+  ],
+  "relations": [],
+  "chunks": [
+    { "lemma": "earth", "surface": "The earth", "token_start": 0, "token_end": 1 },
+    { "lemma": "formless", "surface": "formless", "token_start": 3, "token_end": 3, "note_ko": "form(형태) + -less(~이 없는). homeless(집이 없는), endless(끝이 없는)와 같은 짜임입니다." },
+    { "lemma": "empty", "surface": "empty", "token_start": 5, "token_end": 5 },
+    { "lemma": "darkness", "surface": "Darkness", "token_start": 6, "token_end": 6, "is_core": false },
+    { "lemma": "on the surface", "surface": "on the surface", "token_start": 8, "token_end": 10, "note_ko": "여기서는 글자 그대로 \"표면에\"라는 뜻입니다. 일상 회화에서는 \"겉으로 보기에는\"이라는 뜻으로도 자주 씁니다." },
+    { "lemma": "the deep", "surface": "the deep", "token_start": 12, "token_end": 13, "note_ko": "형용사 deep 앞에 the를 붙여 명사처럼 썼습니다. \"깊은 바다\"를 뜻하는 문어적 표현입니다." },
+    { "lemma": "hover", "surface": "hovering", "token_start": 18, "token_end": 18, "note_ko": "새나 헬리콥터가 한자리 위에 떠 있는 모습을 말할 때도 씁니다." }
+  ],
+  "usage_examples": [
+    { "lemma": "on the surface", "text": "On the surface, the plan looked simple, but it took us three months.", "ko_gloss": "겉으로 보기에는 간단한 계획 같았는데, 석 달이나 걸렸어요.", "source": "llm", "status": "draft" }
+  ],
+  "steps": [
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          { "lemma": "formless", "mode": "audio_to_meaning", "choices_ko": ["형태가 없는", "소리가 없는", "끝이 없는", "쓸모가 없는"], "answer_index": 0 },
+          { "lemma": "empty", "mode": "audio_to_meaning", "choices_ko": ["텅 빈, 비어 있는", "가득 찬", "무거운", "밝은"], "answer_index": 0 },
+          { "lemma": "on the surface", "mode": "audio_to_meaning", "choices_ko": ["표면에, 겉으로 보기에는", "바닥 아래에", "처음부터 끝까지", "멀리 떨어져서"], "answer_index": 0 },
+          { "lemma": "the deep", "mode": "audio_to_meaning", "choices_ko": ["깊은 바다, 깊은 물", "높은 산", "넓은 들판", "깊은 잠"], "answer_index": 0 },
+          { "lemma": "hover", "mode": "audio_to_meaning", "choices_ko": ["공중에 머물다, 맴돌다", "가라앉다", "사라지다", "떨어지다"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "decode",
+      "payload": { "verse_id": "Gen.1.2", "gloss_hidden_by_default": true, "min_listens": 1 }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "tasks": [
+          { "mode": "cloze", "text_with_blank": "The earth was formless and ____.", "target_lemma": "empty", "choices": ["empty", "emptiness", "emptily", "empties"], "answer_index": 0 },
+          {
+            "mode": "cloze",
+            "text_with_blank": "Darkness was on the surface of the deep and God’s Spirit was ____ over the surface of the waters.",
+            "target_lemma": "hover",
+            "choices": ["hovering", "hover", "hovers", "hovered"],
+            "answer_index": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "transfer",
+      "payload": {
+        "target_lemma": "on the surface",
+        "check": { "mode": "cloze", "text_with_blank": "____ ____ ____, he looks calm, but he is really nervous.", "answer_tokens": ["On", "the", "surface"] }
+      }
+    }
+  ]
+}

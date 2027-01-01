@@ -1,0 +1,67 @@
+{
+  "lesson": { "id": "gen-001-05", "translation_id": "engwebp", "path_id": "genesis-1", "seq": 5, "title_ko": "첫 번째 날", "est_seconds": 240 },
+  "verses": [
+    {
+      "verse_id": "Gen.1.5",
+      "text": "God called the light “day”, and the darkness he called “night”. There was evening and there was morning, the first day.",
+      "tokens": ["God", "called", "the", "light", "day", "and", "the", "darkness", "he", "called", "night", "There", "was", "evening", "and", "there", "was", "morning", "the", "first", "day"],
+      "ko_gloss": "하나님께서는 빛에 “낮”이라는 이름을, 어둠에는 “밤”이라는 이름을 붙이셨다. 저녁이 있었고 아침이 있었다. 첫 번째 날이었다.",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    { "lemma": "call", "kind": "word", "pos": "verb", "cefr": "A2", "register": "everyday", "ko_meaning": "~라고 부르다" },
+    { "lemma": "evening", "kind": "word", "pos": "noun", "cefr": "A1", "register": "everyday", "ko_meaning": "저녁" },
+    { "lemma": "morning", "kind": "word", "pos": "noun", "cefr": "A1", "register": "everyday", "ko_meaning": "아침" },
+    { "lemma": "the first day", "kind": "chunk", "register": "everyday", "ko_meaning": "첫째 날, 첫날" }
+  ],
+  "relations": [],
+  "chunks": [
+    { "lemma": "call", "surface": "called", "token_start": 1, "token_end": 1, "note_ko": "call A B는 \"A를 B라고 부르다\"입니다. 사이에 전치사를 넣지 않습니다." },
+    { "lemma": "light", "surface": "light", "token_start": 3, "token_end": 3 },
+    { "lemma": "darkness", "surface": "darkness", "token_start": 7, "token_end": 7, "note_ko": "뒤의 the darkness he called “night”는 he called the darkness “night”에서 the darkness를 앞으로 옮겨 강조한 문장입니다." },
+    { "lemma": "call", "surface": "called", "token_start": 9, "token_end": 9 },
+    { "lemma": "there is", "surface": "There was", "token_start": 11, "token_end": 12 },
+    { "lemma": "evening", "surface": "evening", "token_start": 13, "token_end": 13 },
+    { "lemma": "there is", "surface": "there was", "token_start": 15, "token_end": 16 },
+    { "lemma": "morning", "surface": "morning", "token_start": 17, "token_end": 17 },
+    { "lemma": "the first day", "surface": "the first day", "token_start": 18, "token_end": 20 }
+  ],
+  "usage_examples": [
+    { "lemma": "call", "text": "My name is Jonathan, but everyone calls me Jon.", "ko_gloss": "제 이름은 조너선인데, 다들 존이라고 불러요.", "source": "llm", "status": "draft" }
+  ],
+  "steps": [
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          { "lemma": "call", "mode": "audio_to_meaning", "choices_ko": ["~라고 부르다", "~라고 믿다", "~라고 쓰다", "~라고 묻다"], "answer_index": 0 },
+          { "lemma": "evening", "mode": "audio_to_meaning", "choices_ko": ["저녁", "점심", "새벽", "어제"], "answer_index": 0 },
+          { "lemma": "morning", "mode": "audio_to_meaning", "choices_ko": ["아침", "한밤중", "오후", "내일"], "answer_index": 0 },
+          { "lemma": "the first day", "mode": "audio_to_meaning", "choices_ko": ["첫째 날, 첫날", "마지막 날", "쉬는 날", "다음 날"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "decode",
+      "payload": { "verse_id": "Gen.1.5", "gloss_hidden_by_default": true, "min_listens": 1 }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "tasks": [
+          { "mode": "cloze", "text_with_blank": "God called the light “day”, and the darkness ____ “night”.", "target_lemma": "call", "choices": ["he called", "him called", "he call", "he calling"], "answer_index": 0 },
+          { "mode": "cloze", "text_with_blank": "There was evening and there was morning, the ____ day.", "target_lemma": "the first day", "choices": ["first", "firstly", "once", "at first"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "transfer",
+      "payload": {
+        "target_lemma": "call",
+        "check": { "mode": "cloze", "text_with_blank": "Our cat’s name is Cleopatra, but we ____ ____ Cleo.", "answer_tokens": ["call", "her"] }
+      }
+    }
+  ]
+}
