@@ -8,7 +8,7 @@ import type { Db } from '../types';
 import { migrateUserDb } from '../user-schema';
 
 /** expo-sqlite 대신 Node 내장 SQLite로 같은 SQL을 실행한다. */
-function wrap(raw: DatabaseSync): Db {
+export function wrap(raw: DatabaseSync): Db {
   return {
     execAsync: async (sql) => raw.exec(sql),
     runAsync: async (sql, params) => raw.prepare(sql).run(...params),

@@ -57,6 +57,13 @@ CREATE TABLE installed_asset (
   installed_at  TEXT NOT NULL
 );
 `,
+  // 2: 학습 기록이 아닌 앱의 상태 (마지막으로 업데이트를 확인한 날 등)
+  `
+CREATE TABLE app_state (
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+`,
 ];
 
 /** 아직 적용하지 않은 변경만 순서대로 적용한다. 적용한 개수는 user_version에 남는다. */

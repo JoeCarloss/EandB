@@ -60,7 +60,10 @@ export interface LessonSource {
 }
 
 export interface ContentMeta {
+  /** 콘텐츠를 배포할 때마다 1씩 올린다. 앱은 이 값이 커졌을 때만 새로 받는다. */
   kg_version: number;
+  /** 이 콘텐츠를 쓸 수 있는 가장 낮은 앱 버전 */
+  min_app_version: string;
   translations: {
     id: string;
     name: string;

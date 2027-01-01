@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { UpdateBridge } from '../src/assets-update/UpdateBridge';
 import { DatabaseProvider } from '../src/db/DatabaseProvider';
 import { ReminderBridge } from '../src/notifications/ReminderBridge';
 
@@ -16,6 +17,7 @@ export default function RootLayout() {
         <Stack.Screen name="review" options={sessionOptions} />
       </Stack>
       <ReminderBridge />
+      <UpdateBridge />
       <StatusBar style="auto" />
     </DatabaseProvider>
   );
