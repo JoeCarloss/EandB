@@ -55,7 +55,8 @@ content/
   analysis/          난이도 분석 결과 (M5b)
 tools/
   build-content.ts   content/ → content.db 빌드 스크립트
-  grade-verses.ts    난이도 분류 (M5b)
+  grade-verses.ts    난이도 분류 실행
+  grading/           난이도 규칙(rules.ts), 단어 등급 찾기, 등급 판정
 docs/SPEC.md
 ```
 
@@ -63,7 +64,8 @@ docs/SPEC.md
 
 ```
 npm test                    단위 테스트
-npm run fetch:sources       성경 원본 내려받기 (빌드 전에 한 번)
+npm run fetch:sources       성경 원본과 CEFR-J 단어 목록 내려받기 (빌드 전에 한 번)
+npm run grade:verses        성경 전체의 난이도를 content/analysis/에 기록
 npm run build:content       content.db 생성. 승인한 레슨만
 npm run build:content:dev   content.db 생성. 미승인 레슨도 포함 (개발용, 배포 금지)
 npx expo run:android        Android 개발 빌드 실행

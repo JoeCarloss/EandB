@@ -57,22 +57,26 @@ export function parseOsis(xml: string): Map<string, string> {
 export const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
 
 /** 내려받은 원본을 읽는다. 기록한 해시와 다르면 다른 본문과 대조하게 되므로 실패한다. */
-export function loadSourceTexts(contentDir: string): SourceTexts {
+export function readSource(contentDir: string, file: string): string {
   const entries = JSON.parse(readFileSync(join(contentDir, 'sources.json'), 'utf8')) as SourceFile[];
-  const read = (file: string): string => {
-    const entry = entries.find((item) => item.file === file);
-    if (!entry) throw new Error(`sources.json에 ${file}이 없음`);
-    const path = join(contentDir, 'source', file);
-    if (!existsSync(path)) throw new Error(`${path}이 없음. 먼저 npm run fetch:sources를 실행`);
-    const bytes = readFileSync(path);
-    if (sha256(bytes) !== entry.sha256) throw new Error(`${path}의 해시가 sources.json과 다름`);
-    return bytes.toString('utf8');
-  };
-  const vref = read('vref.txt');
+  const entry = entries.find((item) => item.file === file);
+  if (!entry) throw new Error(`sources.json에 ${file}이 없음`);
+  const path = join(contentDir, 'source', file);
+  if (!existsSync(path)) throw new Error(`${path}이 없음. 먼저 npm run fetch:sources를 실행`);
+  const bytes = readFileSync(path);
+  if (sha256(bytes) !== entry.sha256) throw new Error(`${path}의 해시가 sources.json과 다름`);
+  return bytes.toString('utf8');
+}
+
+/** 번역본 하나의 모든 절. 열쇠는 OSIS 절 ID */
+export const loadEnglishVerses = (contentDir: string, translationId: 'engbsb' | 'engwebp'): Map<string, string> =>
+  parseLines(readSource(contentDir, 'vref.txt'), readSource(contentDir, `eng-${translationId}.txt`));
+
+export function loadSourceTexts(contentDir: string): SourceTexts {
   const verses = new Map([
-    ['engbsb', parseLines(vref, read('eng-engbsb.txt'))],
-    ['engwebp', parseLines(vref, read('eng-engwebp.txt'))],
-    ['korrv', parseOsis(read('kor-korean.osis.xml'))],
+    ['engbsb', loadEnglishVerses(contentDir, 'engbsb')],
+    ['engwebp', loadEnglishVerses(contentDir, 'engwebp')],
+    ['korrv', parseOsis(readSource(contentDir, 'kor-korean.osis.xml'))],
   ]);
   return (translationId, verseId) => verses.get(translationId)?.get(verseId);
 }

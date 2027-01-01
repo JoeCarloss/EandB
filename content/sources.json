@@ -18,5 +18,10 @@
     "file": "kor-korean.osis.xml",
     "url": "https://raw.githubusercontent.com/seven1m/open-bibles/3c3298f0e12b14f279c3080851e07745d8403d0a/kor-korean.osis.xml",
     "sha256": "fa55e0dcd7ee1dd3cced563b1e3108c01c6bd774f095a3e773996c4b0a2e7f24"
+  },
+  {
+    "file": "cefrj-vocabulary-profile-1.5.csv",
+    "url": "https://raw.githubusercontent.com/openlanguageprofiles/olp-en-cefrj/c5c6a64303a9fc2d3da22a06dd9827e471dc244c/cefrj-vocabulary-profile-1.5.csv",
+    "sha256": "b0dd3c635f1c9a4fdf1490c7e5b7c48e8bbe55b652ad0c9860a95f98e10ae498"
   }
 ]

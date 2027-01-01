@@ -1,5 +1,5 @@
 // 실행: npm run fetch:sources
-// 성경 원본을 content/source/에 내려받는다. 이 폴더는 git에 넣지 않는다.
+// 성경 원본과 CEFR-J 단어 목록을 content/source/에 내려받는다. 이 폴더는 git에 넣지 않는다.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
