@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '../ui/Button';
+import { ErrorView } from '../ui/ErrorView';
 import { getDatabase } from './database';
 import type { Db } from './types';
 
@@ -25,11 +24,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     setAttempt((count) => count + 1);
   };
   return (
-    <View style={styles.error}>
-      <Text>학습 데이터를 열지 못했어요.</Text>
-      <Text>{error.message}</Text>
-      <Button label="다시 시도" onPress={retry} />
-    </View>
+    <ErrorView title="학습 데이터를 열지 못했어요." error={error} actionLabel="다시 시도" onAction={retry} />
   );
 }
 
@@ -38,7 +33,3 @@ export function useDatabase(): Db {
   if (!db) throw new Error('DatabaseProvider 안에서만 쓸 수 있음');
   return db;
 }
-
-const styles = StyleSheet.create({
-  error: { flex: 1, padding: 24, gap: 12, justifyContent: 'center' },
-});

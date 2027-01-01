@@ -23,7 +23,15 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#1F4D43",
+          "enableRemoteNotifications": false
+        }
+      ]
     ],
     "scheme": "biblelingo"
   }

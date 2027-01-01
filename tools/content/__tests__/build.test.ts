@@ -43,17 +43,17 @@ describe('검증', () => {
     ['빈칸 문제의 target_lemma가 없음', (l) => { (l.steps[2]!.payload.tasks as { target_lemma?: string }[])[1]!.target_lemma = 'y'; }, /lemma "y"/],
     ['warmup 카드가 2개', (l) => { warmupCards(l).splice(2); }, /카드가 2개/],
     ['warmup 카드가 6개', (l) => { warmupCards(l).push(...warmupCards(l).slice(0, 2)); }, /카드가 6개/],
+    ['핵심 표현에 warmup 카드가 없음', (l) => { warmupCards(l).splice(3); }, /"earth"에 복습에 쓸 warmup 카드가 없음/],
     ['warmup 단계가 없음', (l) => { l.steps.shift(); }, /카드가 0개/],
     ['스텝이 없는 구절을 참조', (l) => { l.steps[1]!.payload.verse_id = 'Gen.1.2'; }, /구절 "Gen.1.2"/],
     ['번역본이 없음', (l) => { l.lesson.translation_id = 'kjv'; }, /번역본 "kjv"/],
   ])('%s', (_name, breakIt, message) => {
     const errors = errorsAfter(breakIt);
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(message);
+    expect(errors).toContainEqual(expect.stringMatching(message));
   });
 
   test('카드 3개와 5개는 허용한다', () => {
-    expect(errorsAfter((l) => { warmupCards(l).splice(3); })).toEqual([]);
+    expect(errorsAfter((l) => { warmupCards(l).splice(3); l.chunks[3]!.is_core = false; })).toEqual([]);
     expect(errorsAfter((l) => { warmupCards(l).push(warmupCards(l)[0]!); })).toEqual([]);
   });
 

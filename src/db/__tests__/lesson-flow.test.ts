@@ -1,14 +1,11 @@
 /** @jest-environment node */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 
-import { buildContent } from '../../../tools/content/build';
 import { loadLesson } from '../../lesson/load-lesson';
 import { parseStep } from '../../lesson/parse-step';
 import { FallbackGenerator } from '../../slm/example-generator';
 import { completeLesson, recordLessonAnswers, startLesson, type LexemeAnswer } from '../progress';
+import { openTestDb } from '../test-support/open-test-db';
 import type { Db } from '../types';
 import { migrateUserDb } from '../user-schema';
 
@@ -16,47 +13,17 @@ const LESSON = 'gen-001-01';
 const DAY1 = new Date(2027, 0, 10, 23, 50);
 const DAY2 = new Date(2027, 0, 11, 0, 10);
 
-/** expo-sqlite 대신 Node 내장 SQLite로 같은 SQL을 실행한다. */
-function wrap(raw: DatabaseSync): Db {
-  return {
-    execAsync: async (sql) => raw.exec(sql),
-    runAsync: async (sql, params) => raw.prepare(sql).run(...params),
-    getFirstAsync: async <T>(sql: string, params: (string | number | null)[]) =>
-      (raw.prepare(sql).get(...params) as T | undefined) ?? null,
-    getAllAsync: async <T>(sql: string, params: (string | number | null)[]) =>
-      raw.prepare(sql).all(...params).map((row) => ({ ...row })) as T[],
-    withTransactionAsync: async (task) => {
-      raw.exec('BEGIN');
-      try {
-        await task();
-        raw.exec('COMMIT');
-      } catch (error) {
-        raw.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
-}
-
-let dir: string;
-let raw: DatabaseSync;
+let opened: Awaited<ReturnType<typeof openTestDb>>;
 let db: Db;
 const all = (sql: string) => db.getAllAsync<Record<string, unknown>>(sql, []);
 const record = (answers: LexemeAnswer[], now = DAY1) =>
   recordLessonAnswers(db, { lessonId: LESSON, stepType: 'warmup', responseMs: 1200, answers }, now);
 
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'lesson-'));
-  buildContent(join(__dirname, '../../../content'), join(dir, 'content.db'));
-  raw = new DatabaseSync(join(dir, 'user.db'));
-  db = wrap(raw);
-  await migrateUserDb(db);
-  await db.runAsync('ATTACH DATABASE ? AS content', [join(dir, 'content.db')]);
+  opened = await openTestDb();
+  db = opened.db;
 });
-afterEach(() => {
-  raw.close();
-  rmSync(dir, { recursive: true, force: true });
-});
+afterEach(() => opened.close());
 
 test('레슨을 4단계 순서의 화면으로 펼친다', async () => {
   const lesson = await loadLesson(db, new FallbackGenerator(db), LESSON);
@@ -126,11 +93,11 @@ test('자정을 넘기면 다음 날로 기록되고, 최고 점수와 완료 �
 });
 
 test('레슨을 진행해도 content.db는 바뀌지 않는다', async () => {
-  const before = readFileSync(join(dir, 'content.db'));
+  const before = readFileSync(opened.contentPath);
   await loadLesson(db, new FallbackGenerator(db), LESSON);
   await record([{ lexemeId: 1, result: 'wrong' }]);
   await completeLesson(db, LESSON, 0, DAY1);
-  expect(readFileSync(join(dir, 'content.db')).equals(before)).toBe(true);
+  expect(readFileSync(opened.contentPath).equals(before)).toBe(true);
 });
 
 test('마이그레이션을 다시 실행해도 기록이 남는다', async () => {

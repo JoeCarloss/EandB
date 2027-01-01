@@ -43,6 +43,19 @@ function validateTransfer(source: LessonSource, all: LessonSource[]): string[] {
     });
 }
 
+/** 학습 기록이 남는 표현은 모두 warmup 카드가 있어야 한다. 복습에서 그 카드를 다시 쓴다. */
+function validateReviewCards(source: LessonSource, all: LessonSource[]): string[] {
+  const warmupSteps = all.flatMap((s) => s.steps.filter((step) => step.type === 'warmup'));
+  const withCard = new Set(collectValues(warmupSteps, ['lemma']));
+  const quizzed = [
+    ...source.chunks.filter((chunk) => chunk.is_core !== false).map((chunk) => chunk.lemma),
+    ...collectValues(source.steps, ['target_lemma']),
+  ];
+  return [...new Set(quizzed)]
+    .filter((lemma) => !withCard.has(lemma))
+    .map((lemma) => `표현 "${lemma}"에 복습에 쓸 warmup 카드가 없음`);
+}
+
 /** 레슨 하나를 검사한다. */
 function validateLesson(source: LessonSource, all: LessonSource[], meta: ContentMeta): string[] {
   const knownLemmas = new Set(all.flatMap((s) => s.lexemes.map((lexeme) => lexeme.lemma)));
@@ -98,7 +111,7 @@ function validateLesson(source: LessonSource, all: LessonSource[], meta: Content
   const cards = countWarmupCards(source.steps);
   if (cards < 3 || cards > 5) errors.push(`warmup 카드가 ${cards}개임 (3~5개여야 함)`);
 
-  errors.push(...validateTransfer(source, all));
+  errors.push(...validateTransfer(source, all), ...validateReviewCards(source, all));
 
   return errors.map((message) => `${source.lesson.id}: ${message}`);
 }

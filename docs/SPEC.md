@@ -89,10 +89,14 @@
 | S3 | 경로 | 책 → 장 → 레슨 노드 목록, 완료 표시. 뒤 순서의 레슨을 잠그지 않음 |
 | S4 | 레슨 플레이어 | 상단 진행 바, 4단계 스텝. `warmup` 카드의 영어 철자는 답한 뒤 표시. 중간에 나가면 다음에 처음부터 시작 |
 | S5 | 레슨 완료 | XP, 스트릭, 내일 복습할 단어 목록 |
-| S6 | 복습 세션 | 만기 카드 5~10장. warmup 카드 컴포넌트 재사용 |
-| S7 | 설정 | 알림, 레벨, 학습 단어 목록, SLM 모델 다운로드 관리 |
+| S6 | 복습 세션 | 만기 카드 최대 10장. 5장보다 적으면 있는 만큼, 10장을 넘으면 오래 밀린 순으로 10장. 레슨의 warmup 카드를 그대로 사용 |
+| S7 | 설정 | 알림, 레벨, 학습 단어 목록. SLM 모델 다운로드 관리는 M5에서 추가 |
 
 XP는 레슨을 마칠 때마다 10, 복습 세션을 마칠 때마다 5이며 점수와 관계없다. 레슨 점수는 맞힌 문제의 비율(0~100, 반올림)이고 "이미 알아요"로 건너뛴 카드는 빼고 계산한다.
+
+레벨과 목표는 저장만 한다. 레벨은 M6에서 예문 난이도를 정할 때 쓰고, 목표는 학습 내용에 영향을 주지 않는다.
+
+로컬 알림은 `expo-notifications`로 예약한다. Android의 정확한 알람 권한은 요청하지 않으므로 정한 시간보다 최대 1시간 늦을 수 있다(에뮬레이터의 예약 정보로 확인).
 
 흐름: 알림 → S2 → (만기 복습이 있으면 S6) → S4 → S5
 
@@ -229,8 +233,8 @@ CREATE INDEX idx_due ON user_lexeme_state(due_date, status);
 CREATE TABLE review_log (            -- 추가 전용
   id           INTEGER PRIMARY KEY,
   lexeme_id    INTEGER NOT NULL,
-  lesson_id    TEXT,
-  step_type    TEXT NOT NULL,
+  lesson_id    TEXT,                 -- 복습이면 NULL
+  step_type    TEXT NOT NULL,        -- lesson_step.type 또는 'review'
   result       TEXT NOT NULL,        -- 'correct' | 'wrong' | 'skipped_known'
   response_ms  INTEGER,
   created_at   TEXT NOT NULL
@@ -367,7 +371,7 @@ CREATE TABLE installed_asset (
 1. 원본 JSON은 lexeme을 **lemma 문자열**로 참조한다. 빌드 시 `content/lexeme-ids.json`에서 ID를 찾아 치환한다.
 2. 대장에 없는 lemma는 새 ID(현재 최댓값 + 1)를 발급해 대장에 추가한다. 기존 ID는 절대 바꾸지 않는다.
 3. 선택지 순서는 앱에서 런타임에 섞는다. 원본에서는 정답을 0번에 둔다.
-4. 검증: 토큰 범위가 문장 길이 안인지, `chunk.surface`가 해당 토큰과 일치하는지, 모든 lemma 참조가 해소되는지, 레슨당 warmup 카드가 3~5개인지, `transfer` 표현이 `biblical`이 아니고 검수된(`published`) 예문이 있는지. 하나라도 실패하면 빌드를 중단한다.
+4. 검증: 토큰 범위가 문장 길이 안인지, `chunk.surface`가 해당 토큰과 일치하는지, 모든 lemma 참조가 해소되는지, 레슨당 warmup 카드가 3~5개인지, `transfer` 표현이 `biblical`이 아니고 검수된(`published`) 예문이 있는지, 문제에 나오는 모든 표현에 복습에서 쓸 warmup 카드가 있는지. 하나라도 실패하면 빌드를 중단한다.
 5. `meta` 테이블에 `kg_version`, `schema_version`을 기록한다. `kg_version`과 번역본 정보는 `content/meta.json`에서 읽고, `schema_version`은 `tools/content/schema.ts`에 둔다.
 6. 대장에 있는 lemma가 모든 레슨에서 사라지면 빌드를 중단한다. 철자를 고쳐 새 ID가 발급되는 사고를 막기 위함이다. 의도한 삭제는 대장에 `deprecated: true`를 표시한다.
 7. 구절이 2개 이상인 레슨은 청크마다 `verse_id`를 적는다. 토큰 위치가 어느 구절의 것인지 구분해야 하기 때문이다.
