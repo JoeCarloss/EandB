@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../../src/db/DatabaseProvider';
 import { loadResume } from '../../src/db/lesson-resume';
-import { loadPastVerse } from '../../src/db/my-verse';
+import { loadOpening } from '../../src/db/opening';
 import { loadProfile } from '../../src/db/profile';
 import { LessonPlayer } from '../../src/lesson/LessonPlayer';
 import { findResumePoint, type ResumePoint } from '../../src/lesson/lesson-flow';
@@ -25,9 +25,9 @@ export default function LessonScreen() {
       const lesson = await loadLesson(db, new FallbackGenerator(db), id);
       const saved = await loadResume(db, id);
       const resume = saved && findResumePoint(lesson.pages, saved);
-      // 이어 할 때는 지난 구절을 다시 내지 않는다.
-      const past = resume ? null : await loadPastVerse(db, id, new Date());
-      if (past) lesson.pages.unshift(past);
+      // 이어 할 때는 지난 구절이나 이어 읽기를 다시 내지 않는다.
+      const opening = resume ? null : await loadOpening(db, id, new Date());
+      if (opening) lesson.pages.unshift(opening);
       setLoaded({ lesson, resume, silentMode: (await loadProfile(db))?.silentMode ?? false });
     };
     load().catch(setError);

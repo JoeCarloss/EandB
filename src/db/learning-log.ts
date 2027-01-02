@@ -48,7 +48,7 @@ export interface LoggedAnswer {
   /** 복습에서 답했으면 null */
   lessonId: string | null;
   /** 'retry'는 레슨 끝에 다시 푼 답이다. */
-  stepType: 'warmup' | 'assemble' | 'transfer' | 'review' | 'retry';
+  stepType: 'warmup' | 'grammar' | 'assemble' | 'write' | 'transfer' | 'review' | 'retry';
   result: 'correct' | 'wrong' | 'skipped_known';
   responseMs: number;
 }

@@ -32,9 +32,12 @@ import {
   DecodePage,
   ExamplePage,
   FindInVersePage,
+  GrammarNotePage,
+  GrammarPage,
   PastVersePage,
   PhrasesPage,
   RecallPage,
+  RereadPage,
   SituationPage,
   SpeakPage,
   TodayVersePage,
@@ -43,13 +46,16 @@ import {
   UsagePage,
   WarmupPage,
   WarmupWordPage,
+  WritePage,
 } from './pages';
 import { SessionHeader } from './SessionHeader';
 import type { Lesson } from './types';
 import { useExitConfirm, useWriteQueue } from './use-session';
 
 /** 채점하는 단계. 다른 단계의 화면은 답을 받지 않는다. */
-const GRADED_STEPS: AnswerRecord['stepType'][] = ['warmup', 'assemble', 'transfer', 'retry'];
+const GRADED_STEPS: AnswerRecord['stepType'][] = [
+  'warmup', 'grammar', 'assemble', 'write', 'transfer', 'retry',
+];
 
 interface Props {
   db: Db;
@@ -110,6 +116,9 @@ export function LessonPlayer({ db, lesson, resume, silentMode, onExit, onError }
 
   const { page, isRetry, done } = flow;
   const verseTranslations = joinTranslations(lesson.pages, translations);
+  /** 내가 완성한 번역. 맞힌 토막이 하나도 없으면 없다. */
+  const mineOf = (verseId: string) =>
+    Object.keys(translations).length > 0 ? verseTranslations[verseId] : undefined;
 
   const handleAnswer = (isCorrect: boolean | null, answers: LexemeAnswer[]) => {
     const stepType = GRADED_STEPS.find((graded) => graded === step);
@@ -167,6 +176,8 @@ export function LessonPlayer({ db, lesson, resume, silentMode, onExit, onError }
         };
         return <PastVersePage key={done} page={page} onNext={leave} />;
       }
+      case 'reread':
+        return <RereadPage key={done} page={page} onNext={handleNext} />;
       case 'warmup':
         return <WarmupPage key={done} page={page} silentMode={silentMode} {...actions} />;
       case 'warmup_word':
@@ -177,15 +188,19 @@ export function LessonPlayer({ db, lesson, resume, silentMode, onExit, onError }
         return <DecodePage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
       case 'phrases':
         return <PhrasesPage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
+      case 'grammar_note':
+        return <GrammarNotePage key={done} page={page} onNext={handleNext} />;
+      case 'grammar':
+        return <GrammarPage key={done} page={page} {...actions} />;
+      case 'write':
+        return <WritePage key={done} page={page} myTranslation={mineOf(page.verseId)} {...actions} />;
       case 'translate_ko': {
         const answer = (translation: string | null, answers: LexemeAnswer[]) =>
           handleTranslated(page.part, translation, answers);
         return <TranslatePage key={done} page={page} isRetry={isRetry} onAnswer={answer} onNext={handleNext} />;
       }
-      case 'recall': {
-        const mine = Object.keys(translations).length > 0 ? verseTranslations[page.verseId] : undefined;
-        return <RecallPage key={done} page={page} myTranslation={mine} onNext={handleNext} />;
-      }
+      case 'recall':
+        return <RecallPage key={done} page={page} myTranslation={mineOf(page.verseId)} onNext={handleNext} />;
       case 'example':
         return <ExamplePage key={done} page={page} onNext={handleNext} />;
       case 'transfer_check':

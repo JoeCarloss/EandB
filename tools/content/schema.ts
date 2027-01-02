@@ -1,6 +1,6 @@
 // content.db 스키마. docs/SPEC.md 4.1절과 같아야 한다.
 // 앱이 읽는 구조가 바뀌면 SCHEMA_VERSION을 올린다.
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -75,10 +75,11 @@ CREATE TABLE usage_example (         -- 검수된 현대 예문. SLM 폴백용
   status      TEXT NOT NULL DEFAULT 'draft'  -- 'draft' | 'reviewed' | 'published'
 );
 
-CREATE TABLE path (                  -- 주제 묶음
+CREATE TABLE path (                  -- 주제나 장으로 묶은 레슨
   id        TEXT PRIMARY KEY,
   title_ko  TEXT NOT NULL,
-  seq       INTEGER NOT NULL UNIQUE  -- 화면에 나오는 순서. id의 글자 순서로 정렬하지 않는다
+  seq       INTEGER NOT NULL UNIQUE, -- 화면에 나오는 순서. id의 글자 순서로 정렬하지 않는다
+  kind      TEXT NOT NULL            -- 'topic'(짧은 말씀) | 'chapter'(장 완독)
 );
 
 CREATE TABLE lesson (
@@ -95,7 +96,9 @@ CREATE TABLE lesson_verse (
   verse_id        TEXT NOT NULL REFERENCES verse(id),
   seq             INTEGER NOT NULL,
   translation_id  TEXT NOT NULL REFERENCES translation(id),  -- 'engbsb' | 'engwebp'
-  excerpt_ko      TEXT NOT NULL,     -- 절 전체의 자체 해석. 토막의 해석을 이은 것
+  token_start     INTEGER NOT NULL,  -- 이 레슨이 배우는 범위. 나누지 않으면 절 전체
+  token_end       INTEGER NOT NULL,  -- 포함 범위
+  excerpt_ko      TEXT NOT NULL,     -- 배우는 범위의 자체 해석. 토막의 해석을 이은 것
   ko_note         TEXT,              -- 영어와 개역한글이 어긋날 때의 보충 설명
   PRIMARY KEY (lesson_id, verse_id)
 );
@@ -141,7 +144,7 @@ CREATE TABLE lesson_step (
   id            INTEGER PRIMARY KEY,
   lesson_id     TEXT NOT NULL REFERENCES lesson(id),
   seq           INTEGER NOT NULL,
-  type          TEXT NOT NULL,       -- 'decode' | 'warmup' | 'assemble' | 'recall' | 'transfer'
+  type          TEXT NOT NULL,       -- 'decode' | 'warmup' | 'assemble' | 'recall' | 'transfer' | 'grammar' | 'write'
   payload_json  TEXT NOT NULL
 );
 `;

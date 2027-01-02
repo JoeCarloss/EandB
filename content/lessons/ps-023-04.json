@@ -1,0 +1,164 @@
+{
+  "lesson": { "id": "ps-023-04", "path_id": "ps-023", "seq": 4, "level": 2, "title_ko": "골짜기를 지날 때" },
+  "verses": [
+    {
+      "verse_id": "Ps.23.4",
+      "translation_id": "engbsb",
+      "text": "Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.",
+      "tokens": ["Even", "though", "I", "walk", "through", "the", "valley", "of", "the", "shadow", "of", "death", "I", "will", "fear", "no", "evil", "for", "You", "are", "with", "me", "Your", "rod", "and", "Your", "staff", "they", "comfort", "me"],
+      "range": { "token_start": 0, "token_end": 21 },
+      "parts": [
+        { "token_start": 0, "token_end": 11, "excerpt_ko": "죽음의 그림자가 드리운 골짜기를 지나갈지라도" },
+        { "token_start": 12, "token_end": 21, "excerpt_ko": "나는 어떤 악도 두려워하지 않을 것이다. 주님이 나와 함께 계시기 때문이다." }
+      ],
+      "glosses": [
+        { "token_start": 2, "token_end": 2, "ko_meaning": "나는" },
+        { "token_start": 3, "token_end": 3, "ko_meaning": "걷다" },
+        { "token_start": 4, "token_end": 5, "ko_meaning": "~을 지나서" },
+        { "token_start": 7, "token_end": 8, "ko_meaning": "~의" },
+        { "token_start": 10, "token_end": 10, "ko_meaning": "~의" },
+        { "token_start": 11, "token_end": 11, "ko_meaning": "죽음" },
+        { "token_start": 12, "token_end": 12, "ko_meaning": "나는" },
+        { "token_start": 13, "token_end": 13, "ko_meaning": "~할 것이다" },
+        { "token_start": 15, "token_end": 15, "ko_meaning": "어떤 ~도 (않다)" },
+        { "token_start": 17, "token_end": 17, "ko_meaning": "왜냐하면" },
+        { "token_start": 18, "token_end": 18, "ko_meaning": "주님, 당신" },
+        { "token_start": 19, "token_end": 19, "ko_meaning": "있다" },
+        { "token_start": 20, "token_end": 20, "ko_meaning": "~와 함께" },
+        { "token_start": 21, "token_end": 21, "ko_meaning": "나" }
+      ],
+      "krv": "내가 사망의 음침한 골짜기로 다닐지라도 해를 두려워하지 않을 것은 주께서 나와 함께 하심이라 주의 지팡이와 막대기가 나를 안위하시나이다",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    { "lemma": "even though", "kind": "chunk", "register": "everyday", "ko_meaning": "비록 ~이지만, ~하는데도" },
+    {
+      "lemma": "valley",
+      "kind": "word",
+      "pos": "noun",
+      "cefr": "A2",
+      "register": "everyday",
+      "ko_meaning": "골짜기, 계곡"
+    },
+    { "lemma": "shadow", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "그림자" },
+    { "lemma": "fear", "kind": "word", "pos": "verb", "cefr": "B2", "register": "everyday", "ko_meaning": "두려워하다" },
+    { "lemma": "evil", "kind": "word", "pos": "noun", "cefr": "B2", "register": "everyday", "ko_meaning": "악" }
+  ],
+  "relations": [],
+  "chunks": [
+    { "lemma": "even though", "surface": "Even though", "token_start": 0, "token_end": 1 },
+    { "lemma": "valley", "surface": "valley", "token_start": 6, "token_end": 6 },
+    { "lemma": "shadow", "surface": "shadow", "token_start": 9, "token_end": 9 },
+    { "lemma": "fear", "surface": "fear", "token_start": 14, "token_end": 14 },
+    { "lemma": "evil", "surface": "evil", "token_start": 16, "token_end": 16 }
+  ],
+  "usage_examples": [],
+  "steps": [
+    {
+      "type": "decode",
+      "payload": {
+        "verse_id": "Ps.23.4",
+        "min_listens": 1,
+        "phrases": [
+          { "token_start": 0, "token_end": 3 },
+          { "token_start": 4, "token_end": 6 },
+          { "token_start": 7, "token_end": 11 },
+          { "token_start": 12, "token_end": 16 },
+          { "token_start": 17, "token_end": 21 }
+        ]
+      }
+    },
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          {
+            "lemma": "even though",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["비록 ~이지만, ~하는데도", "~하기 때문에, ~해서", "~할 때마다, ~할 때면", "만약 ~라면, ~한다면"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "valley",
+            "mode": "audio_to_word",
+            "choices_ko": ["골짜기, 계곡", "언덕, 산", "들판, 평야", "섬, 외딴섬"],
+            "choices_en": ["valley", "value", "village", "volley"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "shadow",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["그림자", "햇빛", "바람", "구름"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "fear",
+            "mode": "find_in_verse",
+            "choices_ko": ["두려워하다", "사랑하다", "기뻐하다", "의심하다"],
+            "answer_index": 0
+          },
+          { "lemma": "evil", "mode": "audio_to_meaning", "choices_ko": ["악", "선", "질병", "가난"], "answer_index": 0 }
+        ]
+      }
+    },
+    {
+      "type": "grammar",
+      "payload": {
+        "verse_id": "Ps.23.4",
+        "pattern": "even though + 문장",
+        "phrase": { "token_start": 0, "token_end": 3 },
+        "explanation_ko": "'비록 ~이지만'이라는 뜻이에요. 이 시에서는 분위기를 살려 '~할지라도'로 옮겼어요.",
+        "points_ko": ["for You are with me에서 for는 '~을 위해'가 아니라 '왜냐하면'이에요.", "4절과 5절에서는 하나님을 He(그분)가 아니라 You로 불러요. 해석에서는 You를 '주님'으로 옮겼어요."],
+        "prompt_ko": "뜻이 자연스러운 것을 고르세요",
+        "question": "Even though I was tired, ____",
+        "choices": ["I finished my homework.", "I went to bed early.", "I needed some rest."],
+        "answer_index": 0,
+        "note_ko": "'피곤했지만 숙제를 마쳤다'라는 뜻이에요. 일찍 자거나 쉬고 싶은 것은 피곤하면 당연한 일이라 even though와 어울리지 않아요."
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 1,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.4",
+            "blocks": ["죽음의", "그림자가", "드리운", "골짜기를", "지나갈지라도"],
+            "distractors": ["산을", "햇빛이"],
+            "ko_chunks": [
+              { "lemma": "shadow", "block_start": 1, "block_end": 1 },
+              { "lemma": "valley", "block_start": 3, "block_end": 3 },
+              { "lemma": "even though", "block_start": 4, "block_end": 4 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 2,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.4",
+            "blocks": ["나는", "어떤", "악도", "두려워하지", "않을 것이다.", "주님이", "나와", "함께", "계시기", "때문이다."],
+            "distractors": ["기뻐하지", "멀리"],
+            "accepted_orders": [
+              [0, 1, 2, 3, 4, 6, 7, 5, 8, 9],
+              [0, 1, 2, 3, 4, 6, 5, 7, 8, 9],
+              [1, 2, 0, 3, 4, 5, 6, 7, 8, 9],
+              [1, 2, 0, 3, 4, 6, 7, 5, 8, 9],
+              [1, 2, 0, 3, 4, 6, 5, 7, 8, 9]
+            ],
+            "ko_chunks": [{"lemma": "evil", "block_start": 2, "block_end": 2}, {"lemma": "fear", "block_start": 3, "block_end": 4}]
+          }
+        ]
+      }
+    },
+    { "type": "write", "payload": {"verse_id": "Ps.23.4", "blanks": [1, 14], "distractors": ["through", "from"]} }
+  ]
+}

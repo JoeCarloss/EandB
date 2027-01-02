@@ -35,7 +35,9 @@ export interface LessonVerse {
   /** 영어 원문(절 전체). 고치지 않고 그대로 표시한다. */
   text: string;
   tokens: string[];
-  /** 절 전체의 자체 해석 */
+  /** 이 레슨이 배우는 범위. 나누지 않은 절이면 절 전체다. */
+  range: VerseRange;
+  /** 배우는 범위의 자체 해석 */
   excerptKo: string;
   /** 차례로 배울 토막과 그 해석 */
   parts: (VerseRange & { excerptKo: string })[];
@@ -70,8 +72,10 @@ export interface TodayVerse {
   translationId: string;
   excerpt: LessonExcerpt;
   excerptKo: string;
-  /** 개역한글 절 전체 */
-  koreanText: string;
+  /** 나눈 절에서 앞 레슨이 배운 부분의 번역. 없으면 null */
+  earlierKo: string | null;
+  /** 개역한글 절 전체. 나눈 절의 나머지를 다음 레슨에서 배우면 null이고, 그때 보여준다. */
+  koreanText: string | null;
   /** 영어와 개역한글이 어긋날 때의 설명 */
   koNote: string | null;
 }
@@ -91,16 +95,25 @@ interface Choices {
 }
 
 /** 구절을 보여주는 화면 */
-interface VersePart {
+export interface VersePart {
   verseId: string;
   translationId: string;
   excerpt: LessonExcerpt;
 }
 
-/** 화면 한 장. 다섯 단계를 순서대로 펼친 것이다. past_verse와 today_verse는 앱이 앞뒤에 붙인다. */
+/** 직접 쓸 빈칸. 카드로 배운 표현에 속하지 않는 단어이면 lexemeId가 null이다. */
+export interface WriteBlank {
+  /** excerpt.tokens에서의 위치 */
+  position: number;
+  lexemeId: number | null;
+}
+
+/** 화면 한 장. 단계를 순서대로 펼친 것이다. past_verse, reread, today_verse는 앱이 앞뒤에 붙인다. */
 export type LessonPage =
   /** 지난 구절 떠올리기. lessonId는 그 구절을 배운 레슨이다. */
   | ({ kind: 'past_verse'; lessonId: string; myTranslation: string } & VersePart)
+  /** 이어 읽기. 장의 첫 절부터 앞 레슨까지 배운 곳 */
+  | { kind: 'reread'; verses: VersePart[] }
   // 만나기
   | ({ kind: 'decode'; minListens: number } & VersePart)
   /** 이으면 절의 원문과 같다. */
@@ -112,6 +125,12 @@ export type LessonPage =
   // 옮기기
   /** part는 몇 번째 토막인지(1부터). excerpt와 excerptKo는 그 토막의 것이다. */
   | ({ kind: 'translate_ko'; part: number; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] } & VersePart)
+  // 문법 (장 레슨)
+  /** excerpt는 이 문법이 쓰인 곳을 가리킨다. */
+  | ({ kind: 'grammar_note'; pattern: string; explanationKo: string; pointsKo: string[] } & VersePart)
+  | ({ kind: 'grammar'; pattern: string; promptKo: string; question: string; noteKo: string } & Choices)
+  // 쓰기 (장 레슨)
+  | ({ kind: 'write'; excerptKo: string; blanks: WriteBlank[]; distractors: string[] } & VersePart)
   // 새기기
   | ({ kind: 'recall'; excerptKo: string } & VersePart)
   // 써 보기

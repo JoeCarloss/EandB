@@ -94,25 +94,30 @@ test('마치지 않은 첫 레슨이 오늘의 레슨이고, 모두 마치면 �
   await completeLesson(db, LESSON, 50, [], day(10));
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
   await completeLesson(db, 'matt-005-13', 50, [], day(10));
+  for (const number of [1, 2, 3, 4, 5, 6, 7]) {
+    const id = `ps-023-0${number}`;
+    // 절을 나눈 레슨은 "일부"라고 표시한다.
+    expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id, isPartial: number === 4 || number === 5 });
+    await completeLesson(db, id, 50, [], day(10));
+  }
   expect((await loadHome(db, day(10))).todayLesson).toBeNull();
-  expect(await loadLessons(db)).toMatchObject([
-    { id: LESSON, isCompleted: true },
-    { id: 'matt-005-13', isCompleted: true },
-  ]);
+  const lessons = await loadLessons(db);
+  expect(lessons.slice(0, 2)).toMatchObject([{ id: LESSON }, { id: 'matt-005-13' }]);
+  expect(lessons.every((lesson) => lesson.isCompleted)).toBe(true);
 });
 
 test('주제는 path.seq 순서로 나오고, 홈의 오늘의 레슨은 경로의 다음 레슨과 같다', async () => {
-  const pathIds = async () => (await loadLessons(db)).map((lesson) => lesson.pathId);
+  const pathIds = async () => [...new Set((await loadLessons(db)).map((lesson) => lesson.pathId))];
   const check = async () =>
     expect((await loadHome(db, day(10))).todayLesson).toEqual(findNextLesson(await loadLessons(db)));
-  expect(await pathIds()).toEqual(['comfort-courage', 'love-wisdom']);
+  expect(await pathIds()).toEqual(['comfort-courage', 'love-wisdom', 'ps-023']);
   await check();
 
   // 글자 순서와 반대로 바꿔, id가 아니라 seq로 정렬하는지 본다.
   const raw = new DatabaseSync(opened.contentPath);
   raw.exec("UPDATE path SET seq = 9 WHERE id = 'comfort-courage'");
   raw.close();
-  expect(await pathIds()).toEqual(['love-wisdom', 'comfort-courage']);
+  expect(await pathIds()).toEqual(['love-wisdom', 'ps-023', 'comfort-courage']);
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
   await check();
   await completeLesson(db, 'matt-005-13', 50, [], day(10));

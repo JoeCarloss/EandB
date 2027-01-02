@@ -12,7 +12,7 @@ import { translationName } from './verse-reference';
 export function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   return (
     <View style={styles.frame}>
-      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       <View style={styles.footer}>{footer}</View>
     </View>
   );
@@ -79,7 +79,8 @@ export function Choice({
   );
 }
 
-export type WordState = 'idle' | 'hidden' | 'correct' | 'wrong';
+/** hidden은 통째로 가린 단어, blank는 첫 글자만 보이는 빈칸 */
+export type WordState = 'idle' | 'hidden' | 'blank' | 'correct' | 'wrong';
 
 /** 구절을 단어마다 누를 수 있게 늘어놓는다. 가린 단어는 밑줄로 보여주고 문장부호는 그대로 둔다. */
 export function VerseWords({
@@ -108,7 +109,7 @@ export function VerseWords({
             onPress={press ?? undefined}
             style={[styles.word, state === 'correct' && styles.correct, state === 'wrong' && styles.wrong]}
           >
-            <Text style={[styles.verse, isHidden && styles.hidden]}>
+            <Text style={[styles.verse, (isHidden || state === 'blank') && styles.hidden]}>
               {mark + before + (isHidden ? '_'.repeat(Math.max(3, word.length)) : word) + after.trimEnd()}
             </Text>
           </Pressable>

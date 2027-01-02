@@ -1,0 +1,206 @@
+{
+  "lesson": { "id": "ps-023-06", "path_id": "ps-023", "seq": 6, "level": 3, "title_ko": "넘치는 잔" },
+  "verses": [
+    {
+      "verse_id": "Ps.23.5",
+      "translation_id": "engbsb",
+      "text": "You prepare a table before me in the presence of my enemies. You anoint my head with oil; my cup overflows.",
+      "tokens": ["You", "prepare", "a", "table", "before", "me", "in", "the", "presence", "of", "my", "enemies", "You", "anoint", "my", "head", "with", "oil", "my", "cup", "overflows"],
+      "parts": [
+        { "token_start": 0, "token_end": 11, "excerpt_ko": "주님은 내 원수들이 있는 데서 내 앞에 상을 차려 주신다." },
+        { "token_start": 12, "token_end": 20, "excerpt_ko": "주님은 내 머리에 기름을 부어 주신다. 내 잔이 넘친다." }
+      ],
+      "glosses": [
+        { "token_start": 0, "token_end": 0, "ko_meaning": "주님은, 당신은" },
+        { "token_start": 2, "token_end": 2, "ko_meaning": "하나의" },
+        { "token_start": 3, "token_end": 3, "ko_meaning": "식탁, 상" },
+        { "token_start": 4, "token_end": 4, "ko_meaning": "~ 앞에" },
+        { "token_start": 5, "token_end": 5, "ko_meaning": "나" },
+        { "token_start": 10, "token_end": 10, "ko_meaning": "나의" },
+        { "token_start": 12, "token_end": 12, "ko_meaning": "주님은, 당신은" },
+        { "token_start": 14, "token_end": 14, "ko_meaning": "나의" },
+        { "token_start": 15, "token_end": 15, "ko_meaning": "머리" },
+        { "token_start": 16, "token_end": 16, "ko_meaning": "~으로" },
+        { "token_start": 17, "token_end": 17, "ko_meaning": "기름" },
+        { "token_start": 18, "token_end": 18, "ko_meaning": "나의" },
+        { "token_start": 19, "token_end": 19, "ko_meaning": "잔, 컵" }
+      ],
+      "krv": "주께서 내 원수의 목전에서 내게 상을 베푸시고 기름으로 내 머리에 바르셨으니 내 잔이 넘치나이다",
+      "ko_note": "개역한글의 '목전'은 '눈앞'이라는 뜻이에요.",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    {
+      "lemma": "prepare",
+      "kind": "word",
+      "pos": "verb",
+      "cefr": "A2",
+      "register": "everyday",
+      "ko_meaning": "준비하다, 차리다"
+    },
+    { "lemma": "in the presence of", "kind": "chunk", "register": "everyday", "ko_meaning": "~이 있는 앞에서" },
+    { "lemma": "enemy", "kind": "word", "pos": "noun", "cefr": "B1", "register": "everyday", "ko_meaning": "적, 원수" },
+    { "lemma": "anoint", "kind": "word", "pos": "verb", "register": "literary", "ko_meaning": "기름을 붓다" },
+    { "lemma": "overflow", "kind": "word", "pos": "verb", "register": "everyday", "ko_meaning": "넘치다" }
+  ],
+  "relations": [],
+  "chunks": [
+    { "lemma": "prepare", "surface": "prepare", "token_start": 1, "token_end": 1 },
+    {
+      "lemma": "in the presence of",
+      "surface": "in the presence of",
+      "token_start": 6,
+      "token_end": 9,
+      "note_ko": "격식 있는 표현이에요."
+    },
+    { "lemma": "enemy", "surface": "enemies", "token_start": 11, "token_end": 11 },
+    { "lemma": "anoint", "surface": "anoint", "token_start": 13, "token_end": 13 },
+    { "lemma": "overflow", "surface": "overflows", "token_start": 20, "token_end": 20 }
+  ],
+  "usage_examples": [],
+  "steps": [
+    {
+      "type": "decode",
+      "payload": {
+        "verse_id": "Ps.23.5",
+        "min_listens": 1,
+        "phrases": [
+          { "token_start": 0, "token_end": 5 },
+          { "token_start": 6, "token_end": 11 },
+          { "token_start": 12, "token_end": 17 },
+          { "token_start": 18, "token_end": 20 }
+        ]
+      }
+    },
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          {
+            "lemma": "prepare",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["준비하다, 차리다", "치우다, 없애다", "고치다, 수리하다", "빌리다, 꾸다"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "in the presence of",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["~이 있는 앞에서", "~이 없는 동안", "~의 도움으로", "~의 바깥에서"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "enemy",
+            "mode": "audio_to_word",
+            "choices_ko": ["적, 원수", "친구, 벗", "이웃, 옆집 사람", "가족, 식구"],
+            "choices_en": ["enemy", "energy", "envy", "empty"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "anoint",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["기름을 붓다", "머리를 자르다", "물에 잠기다", "손을 들다"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "overflow",
+            "mode": "find_in_verse",
+            "choices_ko": ["넘치다", "비어 있다", "깨지다", "얼어붙다"],
+            "answer_index": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "grammar",
+      "payload": {
+        "verse_id": "Ps.23.5",
+        "pattern": "He leads / You prepare",
+        "phrase": { "token_start": 0, "token_end": 3 },
+        "explanation_ko": "지금의 상태나 늘 하는 일을 말할 때, He, She, It이나 my cup처럼 하나를 가리키는 말 뒤의 동사에는 -s가 붙어요(He leads, my cup overflows). You와 I 뒤에는 붙지 않아요(You prepare).",
+        "prompt_ko": "빈칸에 들어갈 말을 고르세요",
+        "question": "My mother ____ dinner every day.",
+        "choices": ["prepares", "prepare", "preparing"],
+        "answer_index": 0,
+        "note_ko": "'어머니는 매일 저녁을 준비하신다'라는 뜻이에요. My mother는 한 사람이므로 동사에 -s가 붙어요."
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 1,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.5",
+            "blocks": ["주님은", "내", "원수들이", "있는 데서", "내", "앞에", "상을", "차려", "주신다"],
+            "distractors": ["친구들이", "치워"],
+            "accepted_orders": [
+              [0, 1, 2, 3, 6, 4, 5, 7, 8],
+              [0, 4, 5, 1, 2, 3, 6, 7, 8],
+              [0, 4, 5, 6, 1, 2, 3, 7, 8],
+              [0, 6, 1, 2, 3, 4, 5, 7, 8],
+              [0, 6, 4, 5, 1, 2, 3, 7, 8],
+              [1, 2, 3, 0, 4, 5, 6, 7, 8],
+              [1, 2, 3, 0, 6, 4, 5, 7, 8],
+              [1, 2, 3, 4, 5, 0, 6, 7, 8],
+              [1, 2, 3, 4, 5, 6, 0, 7, 8],
+              [1, 2, 3, 6, 0, 4, 5, 7, 8],
+              [1, 2, 3, 6, 4, 5, 0, 7, 8],
+              [4, 5, 0, 1, 2, 3, 6, 7, 8],
+              [4, 5, 0, 6, 1, 2, 3, 7, 8],
+              [4, 5, 1, 2, 3, 0, 6, 7, 8],
+              [4, 5, 1, 2, 3, 6, 0, 7, 8],
+              [4, 5, 6, 0, 1, 2, 3, 7, 8],
+              [4, 5, 6, 1, 2, 3, 0, 7, 8],
+              [6, 0, 1, 2, 3, 4, 5, 7, 8],
+              [6, 0, 4, 5, 1, 2, 3, 7, 8],
+              [6, 1, 2, 3, 0, 4, 5, 7, 8],
+              [6, 1, 2, 3, 4, 5, 0, 7, 8],
+              [6, 4, 5, 0, 1, 2, 3, 7, 8],
+              [6, 4, 5, 1, 2, 3, 0, 7, 8]
+            ],
+            "ko_chunks": [
+              { "lemma": "enemy", "block_start": 2, "block_end": 2 },
+              { "lemma": "in the presence of", "block_start": 3, "block_end": 3 },
+              { "lemma": "prepare", "block_start": 7, "block_end": 8 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 2,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.5",
+            "blocks": ["주님은", "내", "머리에", "기름을", "부어", "주신다.", "내", "잔이", "넘친다."],
+            "distractors": ["손에", "비어 있다"],
+            "accepted_orders": [
+              [0, 3, 1, 2, 4, 5, 6, 7, 8],
+              [1, 2, 0, 3, 4, 5, 6, 7, 8],
+              [1, 2, 3, 0, 4, 5, 6, 7, 8],
+              [3, 0, 1, 2, 4, 5, 6, 7, 8],
+              [3, 1, 2, 0, 4, 5, 6, 7, 8],
+              [6, 7, 8, 0, 1, 2, 3, 4, 5],
+              [6, 7, 8, 0, 3, 1, 2, 4, 5],
+              [6, 7, 8, 1, 2, 0, 3, 4, 5],
+              [6, 7, 8, 1, 2, 3, 0, 4, 5],
+              [6, 7, 8, 3, 0, 1, 2, 4, 5],
+              [6, 7, 8, 3, 1, 2, 0, 4, 5]
+            ],
+            "ko_chunks": [
+              { "lemma": "anoint", "block_start": 3, "block_end": 5 },
+              { "lemma": "overflow", "block_start": 8, "block_end": 8 }
+            ]
+          }
+        ]
+      }
+    },
+    { "type": "write", "payload": {"verse_id": "Ps.23.5", "blanks": [1, 19], "distractors": ["popular", "came"]} }
+  ]
+}

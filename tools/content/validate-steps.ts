@@ -1,5 +1,6 @@
 import { pickWrongWords, senses, type LexemeGraph } from './lexeme-graph.ts';
-import type { LessonSource, Part, Step, TransferTask, TranslateTask, WarmupCard } from './types.ts';
+import type { LessonSource, Part, Step, TokenRange, TransferTask, TranslateTask, WarmupCard } from './types.ts';
+import { isInside, rangeOf } from './verse-range.ts';
 
 const MIN_CARDS = 2;
 const MAX_CARDS = 8;
@@ -9,6 +10,10 @@ const MIN_WRONG_CARD_CHOICES = 3;
 const MIN_WRONG_TRANSFER_CHOICES = 2;
 const MAX_TRANSFER_TASKS = 2;
 const MAX_TRANSFER_STEPS = 2;
+/** 문법 문제의 오답. 읽을 양이 많아 3지선다로 한다. */
+const MIN_WRONG_GRAMMAR_CHOICES = 2;
+const WRITE_BLANKS = 2;
+const MIN_WRITE_DISTRACTORS = 2;
 
 const stepsOf = <T extends Step['type']>(source: LessonSource, type: T) =>
   source.steps.filter((step): step is Extract<Step, { type: T }> => step.type === type);
@@ -32,10 +37,7 @@ function checkChoices(label: string, choices: string[], answerIndex: number, min
 /** 몇 번째 토막(1부터)인지로 범위를 찾는다. 번호가 틀리면 없음. 순서 검사가 따로 알린다. */
 const partOf = (source: LessonSource, number: number): Part | undefined => source.verses[0]?.parts?.[number - 1];
 
-const isInPart = (part: Part, { token_start: start, token_end: end }: { token_start: number; token_end: number }) =>
-  start >= part.token_start && end <= part.token_end;
-
-const chunksIn = (source: LessonSource, part: Part) => source.chunks.filter((chunk) => isInPart(part, chunk));
+const chunksIn = (source: LessonSource, range: TokenRange) => source.chunks.filter((chunk) => isInside(range, chunk));
 
 /** 구절에서 찾을 때 뜻이 같은 다른 표현이 같은 토막에 있으면 정답이 둘이 된다. */
 const checkFindable = (label: string, lemmas: string[], synonyms: string[]): string[] =>
@@ -89,30 +91,33 @@ function checkWarmup(source: LessonSource, graph: LexemeGraph): string[] {
       : []),
     ...(hasDuplicate(cards.map((card) => card.lemma)) ? ['같은 표현의 warmup 카드가 두 번 나옴'] : []),
     ...steps.flatMap(({ payload }) => {
-      const part = partOf(source, payload.part);
-      const lemmas = part ? chunksIn(source, part).map((chunk) => chunk.lemma) : [];
+      // 장 레슨은 토막 번호 없이 배우는 범위 전체에서 표현을 익힌다.
+      const verse = source.verses[0];
+      const range = payload.part !== undefined ? partOf(source, payload.part) : verse && rangeOf(verse);
+      const lemmas = range ? chunksIn(source, range).map((chunk) => chunk.lemma) : [];
       return payload.cards.flatMap((card) => checkCard(card, lemmas, graph));
     }),
   ];
 }
 
-/** 끊어 읽는 덩어리는 절의 처음부터 끝까지 빈틈과 겹침 없이 이어지고, 토막의 경계를 넘지 않아야 한다. */
+/** 끊어 읽는 덩어리는 배우는 범위의 처음부터 끝까지 빈틈과 겹침 없이 이어지고, 토막의 경계를 넘지 않아야 한다. */
 function checkPhrases(source: LessonSource): string[] {
   return stepsOf(source, 'decode').flatMap(({ payload: { verse_id: id, phrases } }) => {
     const verse = source.verses.find((item) => item.verse_id === id);
     if (!verse || phrases === undefined) return [];
-    let next = 0;
+    const range = rangeOf(verse);
+    let next = range.token_start;
     for (const { token_start: start, token_end: end } of phrases) {
       if (start !== next || !isInteger(end) || end < start) {
         return [`끊어 읽기: 덩어리 ${start}~${end}가 앞과 이어지지 않음 (${next}부터여야 함)`];
       }
       next = end + 1;
     }
-    const last = verse.tokens.length - 1;
+    const last = range.token_end;
     return [
       ...(next === last + 1 ? [] : [`끊어 읽기: 덩어리가 절의 끝 ${last}에 맞지 않음`]),
       ...phrases
-        .filter((phrase) => !verse.parts?.some((part) => isInPart(part, phrase)))
+        .filter((phrase) => !verse.parts?.some((part) => isInside(part, phrase)))
         .map((phrase) => `끊어 읽기: 덩어리 ${phrase.token_start}~${phrase.token_end}가 토막의 경계를 넘음`),
       ...(phrases.length >= 2 ? [] : ['끊어 읽기: 덩어리가 2개 이상이어야 함']),
     ];
@@ -127,7 +132,7 @@ const withoutParticle = (block: string) => koreanOnly(block).replace(/(?<=.)(을
  * 명사만 찾을 수 있다. 활용한 동사(만드셨다)는 검수에서 확인한다.
  */
 function findSameMeaningBlocks(source: LessonSource, part: Part, blocks: string[], graph: LexemeGraph): string[] {
-  const glosses = (source.verses[0]?.glosses ?? []).filter((gloss) => isInPart(part, gloss));
+  const glosses = (source.verses[0]?.glosses ?? []).filter((gloss) => isInside(part, gloss));
   const meanings = new Set(
     [
       ...chunksIn(source, part)
@@ -187,9 +192,14 @@ function checkAssemble(source: LessonSource, graph: LexemeGraph): string[] {
 }
 
 /** decode → (warmup →) assemble을 토막마다 → recall → transfer. warmup과 assemble은 토막 순서대로 온다. */
-function checkOrder(source: LessonSource): string[] {
+function checkOrder(source: LessonSource, isChapter: boolean): string[] {
   const describe = (step: Step) => ('part' in step.payload ? `${step.type} ${step.payload.part}` : step.type);
   const order = source.steps.map(describe).join(', ');
+  if (isChapter) {
+    const assembles = (source.verses[0]?.parts ?? []).map((_, index) => `assemble ${index + 1}`);
+    const expected = ['decode', 'warmup', 'grammar', ...assembles, 'write'].join(', ');
+    return order === expected ? [] : [`장 레슨의 단계가 ${expected} 순서가 아님 (현재 ${order})`];
+  }
   const parts = (source.verses[0]?.parts ?? []).map((_, index) => `(warmup ${index + 1}, )?assemble ${index + 1}, `);
   const expected = new RegExp(`^decode, ${parts.join('')}recall(, transfer){1,${MAX_TRANSFER_STEPS}}$`);
   return expected.test(order)
@@ -229,15 +239,57 @@ function checkTransfer(source: LessonSource): string[] {
     : errors;
 }
 
+const isPosition = (range: TokenRange, position: unknown) =>
+  isInteger(position) && position >= range.token_start && position <= range.token_end;
+
+/** 문법은 오늘 배우는 범위의 말로 설명하고, 문제를 하나 낸다. 순서 검사가 하나뿐인지 확인한다. */
+function checkGrammar(source: LessonSource): string[] {
+  return stepsOf(source, 'grammar').flatMap(({ payload }) => {
+    const verse = source.verses[0];
+    const { phrase, choices, answer_index: answerIndex } = payload;
+    const texts = ['pattern', 'explanation_ko', 'prompt_ko', 'question', 'note_ko'] as const;
+    const isValid =
+      verse && isPosition(rangeOf(verse), phrase?.token_start) && isPosition(rangeOf(verse), phrase?.token_end) &&
+      phrase.token_start <= phrase.token_end;
+    return [
+      ...texts.filter((key) => !payload[key]?.trim()).map((key) => `문법: ${key}가 비어 있음`),
+      ...(isValid ? [] : ['문법: 예로 든 말이 배우는 범위 안에 있지 않음']),
+      ...checkChoices('문법 문제', choices, answerIndex, MIN_WRONG_GRAMMAR_CHOICES),
+    ];
+  });
+}
+
+/** 빈칸은 배우는 범위 안에 둘이고, 고르기로 바꿔도 답이 하나뿐이어야 한다. */
+function checkWrite(source: LessonSource): string[] {
+  return stepsOf(source, 'write').flatMap(({ payload: { blanks, distractors } }) => {
+    const verse = source.verses[0];
+    if (!verse) return [];
+    const isOrdered = blanks.every((blank, index) => index === 0 || blank > blanks[index - 1]!);
+    return [
+      ...(blanks.length === WRITE_BLANKS ? [] : [`쓰기: 빈칸이 ${blanks.length}개임 (${WRITE_BLANKS}개여야 함)`]),
+      ...(blanks.every((blank) => isPosition(rangeOf(verse), blank)) ? [] : ['쓰기: 빈칸이 배우는 범위 안에 있지 않음']),
+      ...(isOrdered ? [] : ['쓰기: 빈칸이 본문의 순서가 아님']),
+      ...(distractors.length >= MIN_WRITE_DISTRACTORS
+        ? []
+        : [`쓰기: 오답 단어가 ${distractors.length}개임 (${MIN_WRITE_DISTRACTORS}개 이상)`]),
+      ...(hasDuplicate([...blanks.map((blank) => verse.tokens[blank] ?? ''), ...distractors])
+        ? ['쓰기: 고르기에 나올 단어가 겹침']
+        : []),
+    ];
+  });
+}
+
 /** 단계의 순서와 각 문제를 검사한다. transfer 표현은 validate.ts가 함께 검사한다. */
-export function validateSteps(source: LessonSource, graph: LexemeGraph): string[] {
+export function validateSteps(source: LessonSource, graph: LexemeGraph, isChapter: boolean): string[] {
   const hasMatch = stepsOf(source, 'warmup').some((step) => 'match' in step.payload);
   return [
-    ...checkOrder(source),
+    ...checkOrder(source, isChapter),
     ...(hasMatch ? ['짝 맞추기(match)는 쓰지 않음'] : []),
     ...checkPhrases(source),
     ...checkWarmup(source, graph),
     ...checkAssemble(source, graph),
     ...checkTransfer(source),
+    ...checkGrammar(source),
+    ...checkWrite(source),
   ];
 }

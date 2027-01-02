@@ -116,7 +116,7 @@ describe('빌드', () => {
     const verse = loadLesson().verses[0]!;
     expect(query("SELECT key, value FROM meta WHERE key <> 'unapproved' ORDER BY key")).toEqual([
       { key: 'kg_version', value: '1' },
-      { key: 'schema_version', value: '4' },
+      { key: 'schema_version', value: '5' },
     ]);
     expect(query("SELECT translation_id, text, tokens_json FROM verse_text WHERE verse_id = 'Gen.1.1'")).toEqual([
       { translation_id: 'engwebp', text: verse.text, tokens_json: JSON.stringify(verse.tokens) },
@@ -137,9 +137,17 @@ describe('빌드', () => {
     expect(
       query("SELECT type FROM lesson_step WHERE lesson_id = 'gen-001-01' ORDER BY seq").map((row) => row.type),
     ).toEqual(['decode', 'warmup', 'assemble', 'recall', 'transfer']);
-    expect(query('SELECT id, seq FROM path ORDER BY seq')).toEqual([
-      { id: 'comfort-courage', seq: 1 },
-      { id: 'love-wisdom', seq: 2 },
+    expect(query('SELECT id, seq, kind FROM path ORDER BY seq')).toEqual([
+      { id: 'comfort-courage', seq: 1, kind: 'topic' },
+      { id: 'love-wisdom', seq: 2, kind: 'topic' },
+      { id: 'ps-023', seq: 3, kind: 'chapter' },
+    ]);
+    expect(
+      query("SELECT lesson_id, token_start, token_end FROM lesson_verse WHERE verse_id IN ('Gen.1.1', 'Ps.23.4') ORDER BY 1"),
+    ).toEqual([
+      { lesson_id: 'gen-001-01', token_start: 0, token_end: 9 },
+      { lesson_id: 'ps-023-04', token_start: 0, token_end: 21 },
+      { lesson_id: 'ps-023-05', token_start: 22, token_end: 29 },
     ]);
   });
 
@@ -212,7 +220,7 @@ describe('빌드', () => {
     build();
     const ids = query('SELECT id, lemma FROM lexeme ORDER BY id');
     const ledger = readFileSync(ledgerPath(), 'utf8');
-    expect(ids).toHaveLength(12);
+    expect(ids).toHaveLength(41);
 
     expect(build().newLexemes).toEqual([]);
     expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual(ids);
@@ -229,7 +237,7 @@ describe('빌드', () => {
     writeFileSync(join(dir, 'lessons/aaa.json'), JSON.stringify(lesson));
 
     build();
-    expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual([...before, { id: 13, lemma: 'light' }]);
+    expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual([...before, { id: 42, lemma: 'light' }]);
   });
 
   test('검증에 실패하면 기존 DB와 대장이 그대로 남는다', () => {

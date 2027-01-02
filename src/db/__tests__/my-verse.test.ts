@@ -38,11 +38,11 @@ test('마친 구절을 최근 것부터, 영어 절 전체와 내 번역으로 �
   expect(await loadMyVerses(db)).toEqual([
     {
       lessonId: MATTHEW, verseId: 'Matt.5.13', translationKo: '너희는 세상의 소금이다', completedAt: day(11).toISOString(),
-      english: { translationId: 'engbsb', text: expect.stringMatching(/^You are the salt .* by men\.$/) },
+      english: { translationId: 'engbsb', text: expect.stringMatching(/^You are the salt .* by men\.$/), isPartial: false },
     },
     expect.objectContaining({
       lessonId: GENESIS,
-      english: { translationId: 'engwebp', text: 'In the beginning, God created the heavens and the earth.' },
+      english: { translationId: 'engwebp', text: 'In the beginning, God created the heavens and the earth.', isPartial: false },
     }),
   ]);
 });

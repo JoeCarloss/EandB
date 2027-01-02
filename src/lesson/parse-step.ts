@@ -7,11 +7,28 @@ import type { KoreanChunk } from './types';
 export type Step =
   /** phrases: 끊어 읽을 덩어리. 절 전체 기준이고 끝을 포함한다. 없으면 빈 배열 */
   | { type: 'decode'; verseId: string; minListens: number; phrases: { tokenStart: number; tokenEnd: number }[] }
-  /** part는 몇 번째 토막인지. 1부터 센다. */
-  | { type: 'warmup'; part: number; canSkip: boolean; cards: WarmupCard[] }
+  /** part는 몇 번째 토막인지. 1부터 센다. 장 레슨의 warmup은 토막으로 나누지 않으므로 null이다. */
+  | { type: 'warmup'; part: number | null; canSkip: boolean; cards: WarmupCard[] }
   | { type: 'assemble'; part: number; tasks: TranslateTask[] }
   | { type: 'recall'; verseId: string }
+  | ({ type: 'grammar' } & Grammar)
+  /** blanks는 절 전체 기준의 위치 */
+  | { type: 'write'; verseId: string; blanks: number[]; distractors: string[] }
   | { type: 'transfer'; lexemeId: number; isIdiom: boolean; tasks: TransferTask[] };
+
+interface Grammar {
+  verseId: string;
+  pattern: string;
+  /** 문법이 쓰인 곳. 절 전체 기준이고 끝을 포함한다. */
+  phrase: { tokenStart: number; tokenEnd: number };
+  explanationKo: string;
+  pointsKo: string[];
+  promptKo: string;
+  question: string;
+  choices: string[];
+  answerIndex: number;
+  noteKo: string;
+}
 
 interface WarmupCard {
   lexemeId: number;
@@ -59,10 +76,12 @@ class Reader {
   boolean = (key: string) => this.read<boolean>(key, (v) => typeof v === 'boolean');
   strings = (key: string) =>
     this.read<string[]>(key, (v) => Array.isArray(v) && v.every((item) => typeof item === 'string'));
+  integers = (key: string) => this.read<number[]>(key, (v) => Array.isArray(v) && v.every(Number.isInteger));
   /** 숫자 배열의 배열 */
   orders = (key: string) =>
     this.read<number[][]>(key, (v) => Array.isArray(v) && v.every((row) => Array.isArray(row) && row.every(Number.isInteger)));
   has = (key: string) => this.value[key] !== undefined;
+  object = (key: string) => new Reader(this.value[key], `${this.path}.${key}`);
   objects = (key: string) =>
     this.read<unknown[]>(key, Array.isArray).map((item, i) => new Reader(item, `${this.path}.${key}[${i}]`));
 
@@ -74,6 +93,11 @@ class Reader {
     return { choices, answerIndex };
   }
 }
+
+const parseRange = (range: Reader) => ({
+  tokenStart: range.integer('token_start'),
+  tokenEnd: range.integer('token_end'),
+});
 
 function parseCard(card: Reader): WarmupCard {
   const mode = card.string('mode');
@@ -129,18 +153,40 @@ export function parseStep(type: string, payloadJson: string): Step {
         verseId: payload.string('verse_id'),
         minListens: payload.integer('min_listens'),
         phrases: payload.has('phrases')
-          ? payload.objects('phrases').map((phrase) => ({
-              tokenStart: phrase.integer('token_start'),
-              tokenEnd: phrase.integer('token_end'),
-            }))
+          ? payload.objects('phrases').map(parseRange)
           : [],
       };
     case 'warmup':
-      return { type, part: payload.integer('part'), canSkip: payload.boolean('allow_skip_known'), cards: payload.objects('cards').map(parseCard) };
+      return {
+        type,
+        part: payload.has('part') ? payload.integer('part') : null,
+        canSkip: payload.boolean('allow_skip_known'),
+        cards: payload.objects('cards').map(parseCard),
+      };
     case 'assemble':
       return { type, part: payload.integer('part'), tasks: payload.objects('tasks').map(parseTranslateTask) };
     case 'recall':
       return { type, verseId: payload.string('verse_id') };
+    case 'grammar':
+      return {
+        type,
+        verseId: payload.string('verse_id'),
+        pattern: payload.string('pattern'),
+        phrase: parseRange(payload.object('phrase')),
+        explanationKo: payload.string('explanation_ko'),
+        pointsKo: payload.has('points_ko') ? payload.strings('points_ko') : [],
+        promptKo: payload.string('prompt_ko'),
+        question: payload.string('question'),
+        ...payload.choices('choices'),
+        noteKo: payload.string('note_ko'),
+      };
+    case 'write':
+      return {
+        type,
+        verseId: payload.string('verse_id'),
+        blanks: payload.integers('blanks'),
+        distractors: payload.strings('distractors'),
+      };
     case 'transfer':
       return {
         type,

@@ -19,6 +19,7 @@ import type {
   Step,
 } from './types.ts';
 import { findChunkVerse, KOREAN, validateLessons } from './validate.ts';
+import { rangeOf } from './verse-range.ts';
 
 function readJson<T>(path: string): T {
   try {
@@ -112,8 +113,10 @@ function writeDatabase(path: string, content: DatabaseContent): void {
     for (const lexeme of sources.flatMap((source) => source.lexemes)) addLexeme(lexeme, 0);
     for (const lexeme of retired) addLexeme(lexeme, 1);
 
-    const insertPath = db.prepare('INSERT INTO path (id, title_ko, seq) VALUES (?, ?, ?)');
-    for (const entry of paths) insertPath.run(entry.id, entry.title_ko, entry.seq);
+    const insertPath = db.prepare('INSERT INTO path (id, title_ko, seq, kind) VALUES (?, ?, ?, ?)');
+    for (const entry of paths) {
+      insertPath.run(entry.id, entry.title_ko, entry.seq, entry.chapter ? 'chapter' : 'topic');
+    }
 
     const insertVerse = db.prepare(
       'INSERT OR IGNORE INTO verse (id, book, chapter, verse) VALUES (?, ?, ?, ?)',
@@ -145,8 +148,8 @@ function writeDatabase(path: string, content: DatabaseContent): void {
     );
     const insertLessonVerse = db.prepare(
       `INSERT INTO lesson_verse
-         (lesson_id, verse_id, seq, translation_id, excerpt_ko, ko_note)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+         (lesson_id, verse_id, seq, translation_id, token_start, token_end, excerpt_ko, ko_note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertPart = db.prepare(
       `INSERT INTO lesson_part (lesson_id, seq, verse_id, token_start, token_end, excerpt_ko)
@@ -191,6 +194,8 @@ function writeDatabase(path: string, content: DatabaseContent): void {
           verse.verse_id,
           index + 1,
           verse.translation_id,
+          rangeOf(verse).token_start,
+          rangeOf(verse).token_end,
           verse.parts.map((part) => part.excerpt_ko).join(' '),
           verse.ko_note ?? null,
         );

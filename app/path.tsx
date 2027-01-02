@@ -22,7 +22,8 @@ function groupByPath(lessons: LessonListItem[]) {
   return [...sections.values()];
 }
 
-const describe = ({ verseId, level }: LessonListItem) => `${formatReference(verseId)} · ${gradeName(level)}`;
+const describe = ({ verseId, isPartial, level }: LessonListItem) =>
+  `${formatReference(verseId)}${isPartial ? ' 일부' : ''} · ${gradeName(level)}`;
 
 /** S3 경로. 잠긴 레슨은 없다. */
 export default function PathScreen() {

@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { LexemeAnswer } from '../db/progress';
 import { findLexemeIdsAt, gradeTokens, isTokenOf, type ChunkRange, type GradeResult } from '../domain/grading';
 import { composeTranslation, gradeKorean } from '../domain/korean-grading';
 import { hiddenPositions, recallRounds } from '../domain/recall';
 import { shuffle } from '../domain/shuffle';
+import { isSameSpelling, maskWord } from '../domain/spelling';
 import { Button } from '../ui/Button';
 import { colors } from '../ui/theme';
 import {
@@ -22,7 +23,7 @@ import {
   WordTiles,
 } from './components';
 import { segmentVerse, splitWords, type VerseSegment } from './segment-verse';
-import type { LessonPage, Register } from './types';
+import type { LessonExcerpt, LessonPage, Register } from './types';
 import { useSpeech } from './use-speech';
 import { formatReference } from './verse-reference';
 
@@ -53,7 +54,8 @@ const REGISTER_NOTE: Record<Register, string | null> = {
 };
 
 interface ChoiceQuestionProps extends Omit<QuestionProps<'warmup'>, 'page'> {
-  page: { lexemeId: number; choices: string[]; answerIndex: number; canSkip?: boolean };
+  /** lexemeId가 없으면 점수에만 넣고 표현의 기록은 남기지 않는다. */
+  page: { lexemeId?: number; choices: string[]; answerIndex: number; canSkip?: boolean };
   /** 답한 뒤에 보여줄 설명 */
   note?: string | null;
   /** 보기 위의 내용. 답하기 전과 뒤가 다를 수 있다. */
@@ -69,7 +71,8 @@ function ChoiceQuestion({ page, note, onAnswer, onNext, children }: ChoiceQuesti
   const choose = (index: number) => {
     const isCorrect = index === page.answerIndex;
     setChosen(index);
-    onAnswer(isCorrect, [{ lexemeId: page.lexemeId, result: isCorrect ? 'correct' : 'wrong' }]);
+    const { lexemeId } = page;
+    onAnswer(isCorrect, lexemeId === undefined ? [] : [{ lexemeId, result: isCorrect ? 'correct' : 'wrong' }]);
   };
   const stateOf = (index: number) => {
     if (!isAnswered) return 'idle';
@@ -101,11 +104,11 @@ function AnswerFooter({
   onAnswer,
   onNext,
 }: Pick<ChoiceQuestionProps, 'onAnswer' | 'onNext'> & {
-  page: { lexemeId: number; canSkip?: boolean };
+  page: { lexemeId?: number; canSkip?: boolean };
   isAnswered: boolean;
 }) {
   const skip = () => {
-    onAnswer(null, [{ lexemeId: page.lexemeId, result: 'skipped_known' }]);
+    if (page.lexemeId !== undefined) onAnswer(null, [{ lexemeId: page.lexemeId, result: 'skipped_known' }]);
     onNext();
   };
   if (isAnswered) return <Button label="계속" onPress={onNext} />;
@@ -190,12 +193,85 @@ export function FindInVersePage({ page, onAnswer, onNext }: QuestionProps<'find_
   );
 }
 
+/** 단어를 누르면 뜻을 알려주는 본문 */
+function TappableVerse({
+  excerpt,
+  selected,
+  onSelect,
+}: {
+  excerpt: LessonExcerpt;
+  selected: VerseSegment | null;
+  onSelect: (segment: VerseSegment) => void;
+}) {
+  const [segments] = useState(() => segmentVerse(excerpt));
+  return (
+    <VerseText excerpt={excerpt}>
+      {segments.map((segment, index) =>
+        segment.chunk || segment.gloss ? (
+          <Text
+            key={index}
+            accessibilityRole="button"
+            onPress={() => onSelect(segment)}
+            style={[segment.chunk && styles.chunk, segment === selected && styles.chunkSelected]}
+          >
+            {segment.text}
+          </Text>
+        ) : (
+          segment.text
+        ),
+      )}
+    </VerseText>
+  );
+}
+
+/** 누른 단어의 뜻 */
+function MeaningCard({ segment }: { segment: VerseSegment }) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{segment.chunk?.lemma ?? segment.text}</Text>
+      <Text style={styles.body}>{(segment.chunk ?? segment.gloss)!.koMeaning}</Text>
+      {segment.chunk?.noteKo && <Text style={styles.note}>{segment.chunk.noteKo}</Text>}
+    </View>
+  );
+}
+
+/** 이어 읽기: 장의 첫 절부터 지난 레슨까지 배운 곳을 다시 듣고 읽는다. 채점하지 않는다. */
+export function RereadPage({ page, onNext }: PageProps<'reread'>) {
+  const { verses } = page;
+  const { speak, failed } = useSpeech();
+  const [selected, setSelected] = useState<{ verseId: string; segment: VerseSegment } | null>(null);
+  return (
+    <PageFrame footer={<Button label="오늘의 절로" onPress={onNext} />}>
+      <Text style={styles.instruction}>지난번까지 읽은 곳이에요. 처음부터 이어서 읽어 보세요</Text>
+      <BibleLabel translationId={verses[0]!.translationId} />
+      <Button
+        label="이어서 듣기"
+        variant="secondary"
+        onPress={() => speak(verses.map(({ excerpt }) => excerpt.text).join(' '))}
+      />
+      <SpeechNotice failed={failed} />
+      {verses.map(({ verseId, excerpt }) => (
+        <View key={verseId} style={styles.readVerse}>
+          <Text style={styles.reference}>{formatReference(verseId) + (excerpt.isPartial ? ' 일부' : '')}</Text>
+          <TappableVerse
+            excerpt={excerpt}
+            selected={selected?.segment ?? null}
+            onSelect={(segment) => setSelected({ verseId, segment })}
+          />
+          {/* 절이 많아도 보이도록 누른 단어의 절 아래에 뜻을 둔다. */}
+          {selected?.verseId === verseId && <MeaningCard segment={selected.segment} />}
+        </View>
+      ))}
+      <Text style={styles.note}>막히는 단어를 누르면 뜻을 볼 수 있어요.</Text>
+    </PageFrame>
+  );
+}
+
 /** 만나기: 절 전체를 듣고, 단어를 눌러 뜻을 본다. 해석은 학습자가 뒤에서 직접 만든다. */
 export function DecodePage({ page, silentMode, onNext }: PageProps<'decode'> & SilentProps) {
   const { excerpt } = page;
   const { speak, failed } = useSpeech();
   const [listens, setListens] = useState(0);
-  const [segments] = useState(() => segmentVerse(excerpt));
   const [selected, setSelected] = useState<VerseSegment | null>(null);
 
   const listen = () => {
@@ -208,24 +284,9 @@ export function DecodePage({ page, silentMode, onNext }: PageProps<'decode'> & S
     <PageFrame
       footer={<Button label="다음" disabled={!silentMode && listens < page.minListens} onPress={onNext} />}
     >
-      <BibleLabel translationId={page.translationId} />
+      <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
       <Text style={styles.reference}>{formatReference(page.verseId)}</Text>
-      <VerseText excerpt={excerpt}>
-        {segments.map((segment, index) =>
-          segment.chunk || segment.gloss ? (
-            <Text
-              key={index}
-              accessibilityRole="button"
-              onPress={() => setSelected(segment)}
-              style={[segment.chunk && styles.chunk, segment === selected && styles.chunkSelected]}
-            >
-              {segment.text}
-            </Text>
-          ) : (
-            segment.text
-          ),
-        )}
-      </VerseText>
+      <TappableVerse excerpt={excerpt} selected={selected} onSelect={setSelected} />
       <Button
         label={listens === 0 ? '구절 듣기' : '다시 듣기'}
         variant="secondary"
@@ -233,11 +294,7 @@ export function DecodePage({ page, silentMode, onNext }: PageProps<'decode'> & S
       />
       <SpeechNotice failed={failed} />
       {selected ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{selected.chunk?.lemma ?? selected.text}</Text>
-          <Text style={styles.body}>{(selected.chunk ?? selected.gloss)!.koMeaning}</Text>
-          {selected.chunk?.noteKo && <Text style={styles.note}>{selected.chunk.noteKo}</Text>}
-        </View>
+        <MeaningCard segment={selected} />
       ) : (
         <Text style={styles.note}>{'단어를 누르면 뜻을 볼 수 있어요.\n밑줄 친 표현은 이 레슨에서 배워요.'}</Text>
       )}
@@ -264,7 +321,7 @@ export function PhrasesPage({ page, silentMode, onNext }: PageProps<'phrases'> &
       <Text style={styles.instruction}>
         {isDone ? '이제 한 번에 이어서 읽어 보세요' : '뜻 단위로 끊어서 읽어 보세요'}
       </Text>
-      <BibleLabel translationId={page.translationId} />
+      <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
       <Text style={styles.reference}>{formatReference(page.verseId)}</Text>
       {/* 덩어리가 많아도 화면에 보이도록 목록 위에 둔다. */}
       <Button
@@ -339,6 +396,149 @@ export function TranslatePage({
         <Feedback errorType={result.errorType} answer={page.excerptKo} willReview={!isRetry && hasWrong(answers)} />
       )}
     </PageFrame>
+  );
+}
+
+/** 문법: 오늘의 절에서 쓰인 문법 하나를 설명한다. */
+export function GrammarNotePage({ page, onNext }: PageProps<'grammar_note'>) {
+  return (
+    <PageFrame footer={<Button label="문제 풀기" onPress={onNext} />}>
+      <Text style={styles.instruction}>오늘의 문법</Text>
+      <Text style={styles.lemma}>{page.pattern}</Text>
+      <BibleLabel translationId={page.translationId} />
+      <VerseText excerpt={page.excerpt} />
+      <View style={styles.card}>
+        <Text style={styles.gloss}>{page.explanationKo}</Text>
+      </View>
+      {page.pointsKo.length > 0 && <Text style={styles.reference}>함께 알아 두기</Text>}
+      {page.pointsKo.map((point) => (
+        <Text key={point} style={styles.gloss}>{point}</Text>
+      ))}
+    </PageFrame>
+  );
+}
+
+/** 문법: 현대 문장으로 확인한다. 점수에만 넣고 복습에는 넣지 않는다. */
+export function GrammarPage({ page, onAnswer, onNext }: QuestionProps<'grammar'>) {
+  return (
+    <ChoiceQuestion {...{ page, onAnswer, onNext }} note={page.noteKo}>
+      {() => (
+        <>
+          <Text style={styles.instruction}>{page.promptKo}</Text>
+          <ModernLabel />
+          <Text style={styles.verse}>{page.question}</Text>
+        </>
+      )}
+    </ChoiceQuestion>
+  );
+}
+
+/** 쓰기: 첫 글자를 보고 본문의 빈칸을 직접 쓴다. 어려우면 단어를 골라 채운다. */
+export function WritePage({
+  page,
+  myTranslation,
+  isRetry,
+  onAnswer,
+  onNext,
+}: QuestionProps<'write'> & { myTranslation: string | undefined }) {
+  const { excerpt, blanks, distractors } = page;
+  const answers = blanks.map(({ position }) => excerpt.tokens[position]!);
+  const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [typed, setTyped] = useState(() => answers.map((answer) => answer.slice(0, 1)));
+  const [tiles] = useState(() => shuffle([...answers, ...distractors]));
+  const [selected, setSelected] = useState<number[]>([]);
+  /** 빈칸마다 맞혔는지. 채점하기 전에는 null */
+  const [results, setResults] = useState<boolean[] | null>(null);
+  const given = isChoosing ? selected.map((index) => tiles[index]!) : typed;
+  const canCheck = isChoosing ? selected.length === blanks.length : typed.every((word) => word.trim().length > 1);
+
+  const check = () => {
+    const graded = answers.map((answer, index) => isSameSpelling(answer, given[index] ?? ''));
+    setResults(graded);
+    onAnswer(
+      graded.every(Boolean),
+      blanks.flatMap(({ lexemeId }, index) =>
+        lexemeId === null ? [] : [{ lexemeId, result: graded[index] ? 'correct' as const : 'wrong' as const }],
+      ),
+    );
+  };
+  const blankAt = (position: number) => blanks.findIndex((blank) => blank.position === position);
+  const stateOf = (position: number) => {
+    const index = blankAt(position);
+    if (index < 0) return 'idle';
+    if (!results) return 'blank';
+    return results[index] ? 'correct' : 'wrong';
+  };
+  const words = splitWords(excerpt).map((piece, position) =>
+    !results && blankAt(position) >= 0 ? { ...piece, word: maskWord(piece.word) } : piece,
+  );
+  const wrong = blanks.flatMap(({ lexemeId }, index) =>
+    results && !results[index] ? [{ answer: answers[index]!, given: given[index]!, lexemeId }] : [],
+  );
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <PageFrame
+        footer={
+          <>
+            <CheckFooter checked={results !== null} canCheck={canCheck} onCheck={check} onNext={onNext} />
+            {!results && (
+              <Button
+                label={isChoosing ? '직접 쓰기로 바꾸기' : '어려우면 고르기로 바꾸기'}
+                variant="text"
+                onPress={() => setIsChoosing(!isChoosing)}
+              />
+            )}
+          </>
+        }
+      >
+        <Text style={styles.instruction}>
+          {isChoosing ? '빈칸에 들어갈 단어를 차례로 누르세요' : '첫 글자를 보고 빈칸의 단어를 쓰세요'}
+        </Text>
+        {/* 첫 글자가 같은 다른 단어(fear와 feel)도 들어갈 수 있으므로 뜻을 함께 보여 준다. */}
+        <Text style={styles.prompt}>{myTranslation ?? page.excerptKo}</Text>
+        <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
+        <VerseWords words={words} stateOf={stateOf} onPress={() => null} />
+        {results ? (
+          <View accessibilityLiveRegion="polite" style={styles.card}>
+            <Text style={styles.cardTitle}>{isChoosing
+                ? wrong.length === 0 ? '알맞게 골랐어요!' : '들어갈 단어를 확인해 보세요'
+                : wrong.length === 0 ? '정확하게 썼어요!' : '철자를 확인해 보세요'}</Text>
+            {wrong.map(({ answer, given: mine }) => (
+              <Text key={answer} style={styles.body}>{`${answer} (내가 ${isChoosing ? '고른' : '쓴'} 말: ${mine.trim()})`}</Text>
+            ))}
+            {!isRetry && wrong.some(({ lexemeId }) => lexemeId !== null) && (
+              <Text style={styles.note}>틀린 표현은 내일 복습에서 다시 나와요.</Text>
+            )}
+          </View>
+        ) : isChoosing ? (
+          <WordTiles words={tiles} selected={selected} disabled={false} onChange={setSelected} />
+        ) : (
+          typed.map((word, index) => (
+            <TextInput
+              key={index}
+              accessibilityLabel={`${index + 1}번째 빈칸`}
+              value={word}
+              onChangeText={(text) => setTyped(typed.map((other, at) => (at === index ? text : other)))}
+              ref={(input) => {
+                inputs.current[index] = input;
+              }}
+              // 키보드가 단어를 추천하거나 고치면 철자를 익힐 수 없다. Android는 autoCorrect를 꺼도 추천한다.
+              keyboardType={Platform.OS === 'android' ? 'visible-password' : 'ascii-capable'}
+              submitBehavior={index < typed.length - 1 ? 'submit' : 'blurAndSubmit'}
+              returnKeyType={index < typed.length - 1 ? 'next' : 'done'}
+              onSubmitEditing={() => inputs.current[index + 1]?.focus()}
+              autoCapitalize="none"
+              autoComplete="off"
+              autoCorrect={false}
+              spellCheck={false}
+              style={styles.input}
+            />
+          ))
+        )}
+      </PageFrame>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -552,14 +752,24 @@ export function TodayVersePage({
       {page.verses.map((verse) => (
         <View key={verse.id} style={styles.todayVerse}>
           <Text style={styles.reference}>{formatReference(verse.id)}</Text>
-          <BibleLabel translationId={verse.translationId} />
+          <BibleLabel translationId={verse.translationId} isPartial={verse.excerpt.isPartial} />
           <VerseText excerpt={verse.excerpt} />
           <View style={styles.card}>
             <MyTranslationLabel />
-            <Text style={styles.gloss}>{translations[verse.id] ?? verse.excerptKo}</Text>
+            <Text style={styles.gloss}>
+              {[verse.earlierKo, translations[verse.id] ?? verse.excerptKo].filter(Boolean).join(' ')}
+            </Text>
           </View>
-          <BibleLabel translationId="korrv" />
-          <Text style={styles.verse}>{verse.koreanText}</Text>
+          {verse.koreanText === null ? (
+            <Text style={styles.note}>
+              이 절의 나머지는 다음 레슨에서 배워요. 개역한글은 그때 절 전체를 보여 드릴게요.
+            </Text>
+          ) : (
+            <>
+              <BibleLabel translationId="korrv" />
+              <Text style={styles.verse}>{verse.koreanText}</Text>
+            </>
+          )}
           {verse.koNote && <Text style={styles.note}>{verse.koNote}</Text>}
         </View>
       ))}
@@ -569,7 +779,10 @@ export function TodayVersePage({
 
 const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  fill: { flex: 1 },
   todayVerse: { gap: 14 },
+  readVerse: { gap: 6 },
+  input: { minHeight: 52, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, fontSize: 20, color: colors.text },
   idiomMeaning: { fontSize: 18, color: colors.text, textAlign: 'center' },
   instruction: { fontSize: 15, color: colors.muted },
   lemma: { fontSize: 24, fontWeight: '700', color: colors.text, textAlign: 'center' },

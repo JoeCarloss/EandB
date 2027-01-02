@@ -63,6 +63,8 @@ describe('모든 레슨을 마친 뒤', () => {
   const finish = (lessonId: string, date: number) => completeLesson(db, lessonId, 100, [], day(date));
 
   test('마친 지 가장 오래된 레슨을 권하고, 다시 마치면 다음 것으로 넘어간다', async () => {
+    // 장 레슨은 더 늦게 마친 것으로 둔다.
+    for (const number of [1, 2, 3, 4, 5, 6, 7]) await finish(`ps-023-0${number}`, 13);
     await finish(MATTHEW, 10);
     expect((await loadHome(db, day(10))).replayLesson).toBeNull(); // 아직 마치지 않은 레슨이 있다
     await finish(GENESIS, 11);

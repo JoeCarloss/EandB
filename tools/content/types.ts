@@ -12,6 +12,12 @@ export interface Lexeme {
   speech_text?: string;
 }
 
+/** 토큰 위치는 절 전체 기준이고 끝을 포함한다. */
+export interface TokenRange {
+  token_start: number;
+  token_end: number;
+}
+
 /** 절을 나눈 토막. 토큰 위치는 절 전체 기준이고 끝을 포함한다. */
 export interface Part {
   token_start: number;
@@ -34,7 +40,9 @@ export interface Verse {
   text: string;
   /** 절 전체의 토큰 */
   tokens: string[];
-  /** 절 전체를 빈틈없이 나눈 토막. 짧은 절은 1개 */
+  /** 이 레슨이 배우는 범위. 긴 절을 여러 레슨으로 나눈 장 레슨에만 적는다. */
+  range?: TokenRange;
+  /** 배우는 범위를 빈틈없이 나눈 토막. 짧은 절은 1개 */
   parts: Part[];
   /** 청크가 아닌 나머지 단어의 뜻 */
   glosses: Gloss[];
@@ -89,6 +97,34 @@ export type TransferTask =
   /** 예문을 따라 말하기. 채점하지 않는다. */
   | { mode: 'speak' };
 
+/** 문법 하나. 오늘 절의 문장으로 설명하고 현대 문장으로 묻는다. */
+export interface GrammarPayload {
+  verse_id: string;
+  /** 'make + 사람 + 동사' */
+  pattern: string;
+  /** 절에서 이 문법이 쓰인 곳 */
+  phrase: TokenRange;
+  explanation_ko: string;
+  /** 문법과 별도로 짚어 줄 점 */
+  points_ko?: string[];
+  prompt_ko: string;
+  /** 현대 영어 문장 */
+  question: string;
+  choices: string[];
+  answer_index: number;
+  /** 답한 뒤에 보여줄 설명 */
+  note_ko: string;
+}
+
+/** 첫 글자를 보고 본문의 빈칸을 직접 쓴다. */
+export interface WritePayload {
+  verse_id: string;
+  /** 빈칸으로 둘 토큰의 위치 */
+  blanks: number[];
+  /** 고르기로 바꿨을 때 섞을 오답 */
+  distractors: string[];
+}
+
 export type Step =
   | {
       type: 'decode';
@@ -99,10 +135,13 @@ export type Step =
         phrases?: { token_start: number; token_end: number }[];
       };
     }
-  /** part는 몇 번째 토막인지(1부터) */
-  | { type: 'warmup'; payload: { part: number; allow_skip_known: boolean; cards: WarmupCard[] } }
+  /** part는 몇 번째 토막인지(1부터). 장 레슨의 warmup은 토막으로 나누지 않으므로 적지 않는다. */
+  | { type: 'warmup'; payload: { part?: number; allow_skip_known: boolean; cards: WarmupCard[] } }
   | { type: 'assemble'; payload: { part: number; tasks: TranslateTask[] } }
   | { type: 'recall'; payload: { verse_id: string } }
+  /** 장 레슨에만 쓴다. */
+  | { type: 'grammar'; payload: GrammarPayload }
+  | { type: 'write'; payload: WritePayload }
   | { type: 'transfer'; payload: { target_lemma: string; idiom?: boolean; tasks: TransferTask[] } };
 
 /** 검수와 승인 기록. 승인은 사람이 했을 때만 적는다. */
@@ -141,11 +180,13 @@ export interface LessonSource {
   review?: Review;
 }
 
-/** 주제. 화면에는 seq 순서로 나온다. */
+/** 주제 또는 장. 화면에는 seq 순서로 나온다. */
 export interface PathEntry {
   id: string;
   title_ko: string;
   seq: number;
+  /** 첫 절부터 차례로 배우는 장이면 적는다. 모든 레슨이 이 번역본을 쓴다. */
+  chapter?: { book: string; number: number; translation_id: string };
 }
 
 export interface ContentMeta {

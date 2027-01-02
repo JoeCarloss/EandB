@@ -1,6 +1,8 @@
 import { buildGraph, type LexemeGraph } from './lexeme-graph.ts';
 import type { Chunk, ContentMeta, LessonSource, Lexeme, PathEntry, SourceTexts, Verse } from './types.ts';
+import { validateChapters } from './validate-chapters.ts';
 import { validateSteps } from './validate-steps.ts';
+import { chapterOf, rangeOf } from './verse-range.ts';
 
 const VERSE_ID = /^[1-3]?[A-Za-z]+\.\d+\.\d+$/;
 const LEMMA_KEYS = ['lemma', 'target_lemma'];
@@ -45,13 +47,18 @@ export const tokenize = (text: string): string[] =>
 const isRange = (start: number, end: number, length: number) =>
   Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end < length;
 
-/** 토막은 절의 처음부터 끝까지 빈틈과 겹침 없이 이어져야 한다. */
-function validateParts({ verse_id: id, tokens, parts = [] }: Verse): string[] {
+/** 토막은 배우는 범위의 처음부터 끝까지 빈틈과 겹침 없이 이어져야 한다. */
+function validateParts(verse: Verse): string[] {
+  const { verse_id: id, tokens, parts = [] } = verse;
+  const range = rangeOf(verse);
+  if (!isRange(range.token_start, range.token_end, tokens.length)) {
+    return [`${id}: 배우는 범위 ${range.token_start}~${range.token_end}가 잘못됨 (토큰 ${tokens.length}개)`];
+  }
   if (parts.length < 1 || parts.length > MAX_PARTS) {
     return [`${id}: 토막이 ${parts.length}개임 (1~${MAX_PARTS}개여야 함)`];
   }
   const errors: string[] = [];
-  let next = 0;
+  let next = range.token_start;
   for (const [index, { token_start: start, token_end: end, excerpt_ko: ko }] of parts.entries()) {
     const label = `${id}: ${index + 1}번째 토막`;
     if (!isRange(start, end, tokens.length)) {
@@ -64,12 +71,14 @@ function validateParts({ verse_id: id, tokens, parts = [] }: Verse): string[] {
     if (!ko?.trim()) errors.push(`${label}에 해석(excerpt_ko)이 없음`);
     next = end + 1;
   }
-  if (next !== tokens.length) errors.push(`${id}: 토막이 절의 끝 ${tokens.length - 1}에 맞지 않음`);
+  if (next !== range.token_end + 1) errors.push(`${id}: 토막이 절의 끝 ${range.token_end}에 맞지 않음`);
   return errors;
 }
 
 /** 모든 단어를 눌러 뜻을 볼 수 있어야 한다. 한 단어의 뜻은 청크나 glosses 중 한쪽에만 적는다. */
-function validateGlosses({ verse_id: id, tokens, parts = [], glosses = [] }: Verse, chunks: Chunk[]): string[] {
+function validateGlosses(verse: Verse, chunks: Chunk[]): string[] {
+  const { verse_id: id, tokens, parts = [], glosses = [] } = verse;
+  const range = rangeOf(verse);
   const errors: string[] = [];
   const covered = new Set<number>();
   const cover = (start: number, end: number) => {
@@ -93,7 +102,9 @@ function validateGlosses({ verse_id: id, tokens, parts = [], glosses = [] }: Ver
     if (!meaning?.trim()) errors.push(`${id}: 단어 "${words.join(' ')}"의 뜻이 비어 있음`);
     cover(start, end);
   }
-  const missing = tokens.flatMap((token, index) => (covered.has(index) ? [] : [`${token}(${index})`]));
+  const missing = tokens.flatMap((token, index) =>
+    covered.has(index) || index < range.token_start || index > range.token_end ? [] : [`${token}(${index})`],
+  );
   if (missing.length > 0) errors.push(`${id}: 뜻을 볼 수 없는 단어가 있음: ${missing.join(', ')}`);
   return errors;
 }
@@ -183,8 +194,10 @@ function validateLesson(
   if (!reference.paths.some((path) => path.id === lesson.path_id)) {
     errors.push(`주제 "${lesson.path_id}"가 paths.json에 없음`);
   }
-  // 레슨 하나는 절 하나를 전부 배운다.
+  // 레슨 하나는 절 하나를 배운다. 나눠 배우는 것은 장 레슨만 할 수 있다.
   if (source.verses.length !== 1) errors.push(`구절이 ${source.verses.length}개임 (1개여야 함)`);
+  const isChapter = chapterOf(source, reference.paths) !== undefined;
+  if (!isChapter && source.verses.some((verse) => verse.range)) errors.push('짧은 말씀 레슨은 절을 나눌 수 없음');
   for (const { text, level } of source.usage_examples) {
     if (level !== undefined && !LEVELS.includes(level)) errors.push(`예문 "${text}"의 등급 ${level}이 1~3이 아님`);
   }
@@ -210,7 +223,7 @@ function validateLesson(
       validateGlosses(verse, source.chunks.filter((chunk) => findChunkVerse(source, chunk) === verse)),
     ),
     ...source.lexemes.flatMap(validateLexeme),
-    ...validateSteps(source, graph),
+    ...validateSteps(source, graph, isChapter),
     ...validateTransfer(source, all, graph),
     ...validateReviewCards(source, all),
   );
@@ -241,5 +254,6 @@ export function validateLessons(sources: LessonSource[], reference: Reference): 
     ),
     ...findConflicts(sources.flatMap((source) => source.lexemes)),
     ...sources.flatMap((source) => validateLesson(source, sources, graph, reference)),
+    ...validateChapters(sources, reference.paths, reference.sourceTexts),
   ];
 }

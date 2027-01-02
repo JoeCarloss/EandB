@@ -12,9 +12,13 @@ const CONTENT = join(__dirname, '../../../content');
 const read = <T>(path: string): T => JSON.parse(readFileSync(join(CONTENT, path), 'utf8')) as T;
 const genesis = () => read<LessonSource>('lessons/gen-001-01.json');
 const matthew = () => read<LessonSource>('lessons/matt-005-13.json');
+const PSALM = [1, 2, 3, 4, 5, 6, 7].map((number) => `ps-023-0${number}`);
+const psalm = () => PSALM.map((id) => read<LessonSource>(`lessons/${id}.json`));
+const paths = read<Reference['paths']>('paths.json');
 const reference: Reference = {
   meta: read('meta.json'),
-  paths: read('paths.json'),
+  // 장은 레슨이 모두 있어야 하므로 따로 검사한다.
+  paths: paths.filter((path) => !path.chapter),
   sourceTexts: sourceTextsFrom(CONTENT),
 };
 
@@ -39,9 +43,72 @@ const errorsAfter = (load: () => LessonSource, breakIt: Break) => {
   breakIt(lesson);
   return validateLessons([lesson], reference);
 };
+/** 장의 레슨 전부 중 number번째(1부터)를 고친 뒤의 오류 */
+const psalmErrorsAfter = (number: number, breakIt: Break) => {
+  const lessons = psalm();
+  breakIt(lessons[number - 1]!);
+  return validateLessons(lessons, { ...reference, paths });
+};
 
-test('두 레슨 모두 오류가 없다', () => {
+test('모든 레슨에 오류가 없다', () => {
   expect(validateLessons([genesis(), matthew()], reference)).toEqual([]);
+  expect(validateLessons([genesis(), matthew(), ...psalm()], { ...reference, paths })).toEqual([]);
+});
+
+describe('장 레슨', () => {
+  const grammar = (lesson: LessonSource) => payload(lesson, 'grammar');
+  const write = (lesson: LessonSource) => payload(lesson, 'write');
+  const verse = (lesson: LessonSource) => lesson.verses[0]!;
+
+  test.each<[string, number, Break, RegExp]>([
+    // 장의 구성
+    ['번역본이 다름', 2, (l) => { verse(l).translation_id = 'engwebp'; }, /장의 번역본 "engbsb"과 다름/],
+    ['순서가 바뀜', 2, (l) => { l.lesson.seq = 9; }, /Ps\.23\.3의 0번 단어에서 시작함 \(Ps\.23\.2의 0번/],
+    ['나눈 범위가 겹침', 5, (l) => { verse(l).range!.token_start = 21; }, /Ps\.23\.4의 21번 단어에서 시작함 \(Ps\.23\.4의 22번/],
+    ['나눈 범위 사이가 빔', 4, (l) => { verse(l).range!.token_end = 20; }, /Ps\.23\.4의 22번 단어에서 시작함 \(Ps\.23\.4의 21번/],
+    ['범위가 절을 벗어남', 5, (l) => { verse(l).range!.token_end = 30; }, /배우는 범위 22~30가 잘못됨/],
+    ['토막이 범위에 못 미침', 4, (l) => { part(l, 1).token_end = 20; }, /토막이 절의 끝 21에 맞지 않음/],
+    ['토막이 범위의 앞에서 시작함', 5, (l) => { part(l).token_start = 21; }, /앞과 이어지지 않음 \(22부터/],
+    ['범위 안에 뜻이 없는 단어가 있음', 4, (l) => { glosses(l).pop(); }, /뜻을 볼 수 없는 단어가 있음: me\(21\)/],
+    ['덩어리가 범위에서 시작하지 않음', 5, (l) => { phrases(l).shift(); }, /덩어리 24~26가 앞과 이어지지 않음 \(22부터/],
+    // 단계
+    ['쓰기가 없음', 1, (l) => { l.steps.pop(); }, /장 레슨의 단계가 decode, warmup, grammar, assemble 1, assemble 2, write 순서가 아님/],
+    ['문법이 둘임', 1, (l) => { l.steps.splice(2, 0, l.steps[2]!); }, /순서가 아님/],
+    ['warmup을 토막으로 나눔', 1, (l) => { payload(l, 'warmup').part = 1; }, /순서가 아님/],
+    ['카드의 표현이 범위 밖', 5, (l) => { l.chunks.shift(); }, /카드 "rod": 배우는 토막에 이 표현의 청크가 없음/],
+    // 문법
+    ['문법 설명이 없음', 1, (l) => { grammar(l).explanation_ko = ' '; }, /문법: explanation_ko가 비어 있음/],
+    ['예로 든 말이 범위 밖', 5, (l) => { grammar(l).phrase.token_start = 20; }, /예로 든 말이 배우는 범위 안에 있지 않음/],
+    ['문법 문제의 오답이 1개', 1, (l) => { grammar(l).choices.pop(); }, /문법 문제: 오답 보기가 1개/],
+    ['문법 문제의 보기가 겹침', 2, (l) => { grammar(l).choices[1] = 'Stay'; }, /문법 문제: 보기가 겹침/],
+    // 쓰기
+    ['빈칸이 1개', 1, (l) => { write(l).blanks.pop(); }, /빈칸이 1개임/],
+    ['빈칸이 범위 밖', 5, (l) => { write(l).blanks[0] = 21; }, /빈칸이 배우는 범위 안에 있지 않음/],
+    ['빈칸의 순서가 바뀜', 1, (l) => { write(l).blanks.reverse(); }, /빈칸이 본문의 순서가 아님/],
+    ['오답 단어가 1개', 1, (l) => { write(l).distractors.pop(); }, /오답 단어가 1개임/],
+    ['오답 단어가 답과 같음', 1, (l) => { write(l).distractors[0] = 'Shepherd'; }, /고르기에 나올 단어가 겹침/],
+  ])('%s', (_, number, breakIt, expected) => {
+    expect(psalmErrorsAfter(number, breakIt).join('\n')).toMatch(expected);
+  });
+
+  test('앞이나 중간의 레슨이 없으면 실패한다', () => {
+    const without = (number: number) =>
+      validateLessons(psalm().filter((lesson) => lesson.lesson.seq !== number), { ...reference, paths }).join('\n');
+    expect(without(1)).toMatch(/ps-023-02: Ps\.23\.2의 0번 단어에서 시작함 \(Ps\.23\.1의 0번/);
+    expect(without(5)).toMatch(/ps-023-06: Ps\.23\.5의 0번 단어에서 시작함 \(Ps\.23\.4의 22번/);
+  });
+
+  test('마지막 절까지 배우지 않으면 실패한다', () => {
+    const lessons = psalm().slice(0, 6);
+    expect(validateLessons(lessons, { ...reference, paths })).toEqual([
+      '장 "ps-023": Ps.23.6의 0번 단어부터 배우는 레슨이 없음',
+    ]);
+  });
+
+  test('짧은 말씀 레슨은 절을 나누거나 장 레슨의 단계를 쓸 수 없다', () => {
+    expect(errorsAfter(genesis, (l) => { verse(l).range = { token_start: 0, token_end: 9 }; }).join()).toMatch(/절을 나눌 수 없음/);
+    expect(errorsAfter(genesis, (l) => { l.steps.push(psalm()[0]!.steps.at(-1)!); }).join()).toMatch(/순서가 아님/);
+  });
 });
 
 test.each<[string, Break, RegExp]>([

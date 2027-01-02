@@ -80,7 +80,7 @@ export function segmentVerse(
   return segments;
 }
 
-/** 절을 끊어 읽을 덩어리로 나눈다. 이으면 원문과 같다. */
+/** 본문을 끊어 읽을 덩어리로 나눈다. 이으면 본문과 같다. 덩어리의 위치는 text의 처음부터 센다. */
 export function cutPhrases(verse: Pick<LessonVerse, 'text' | 'tokens'>, phrases: VerseRange[]): string[] {
   const ranges = findRanges(verse);
   const starts = phrases.map((phrase, index) => (index === 0 ? 0 : ranges[phrase.tokenStart]!.start));

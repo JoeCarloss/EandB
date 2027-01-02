@@ -2,7 +2,7 @@ import { sha256 } from './source-texts.ts';
 import type { LessonSource } from './types.ts';
 
 /** docs/SPEC.md 9절 검수 체크리스트의 판 번호 */
-export const CHECKLIST_VERSION = 2;
+export const CHECKLIST_VERSION = 3;
 
 /** 검수 기록을 뺀 레슨 내용의 해시. 줄바꿈이나 들여쓰기를 바꿔도 같다. */
 export function contentHash(source: LessonSource): string {

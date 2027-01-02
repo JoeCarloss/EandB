@@ -1,0 +1,200 @@
+{
+  "lesson": { "id": "ps-023-07", "path_id": "ps-023", "seq": 7, "level": 3, "title_ko": "주님의 집" },
+  "verses": [
+    {
+      "verse_id": "Ps.23.6",
+      "translation_id": "engbsb",
+      "text": "Surely goodness and mercy will follow me all the days of my life, and I will dwell in the house of the LORD forever.",
+      "tokens": ["Surely", "goodness", "and", "mercy", "will", "follow", "me", "all", "the", "days", "of", "my", "life", "and", "I", "will", "dwell", "in", "the", "house", "of", "the", "LORD", "forever"],
+      "parts": [
+        { "token_start": 0, "token_end": 12, "excerpt_ko": "내가 사는 모든 날 동안 선하심과 자비가 반드시 나를 따를 것이다." },
+        { "token_start": 13, "token_end": 23, "excerpt_ko": "그리고 나는 주님의 집에서 영원히 살 것이다." }
+      ],
+      "glosses": [
+        { "token_start": 2, "token_end": 2, "ko_meaning": "~와, 그리고" },
+        { "token_start": 4, "token_end": 4, "ko_meaning": "~할 것이다" },
+        { "token_start": 5, "token_end": 5, "ko_meaning": "따르다" },
+        { "token_start": 6, "token_end": 6, "ko_meaning": "나를" },
+        { "token_start": 7, "token_end": 7, "ko_meaning": "모든" },
+        { "token_start": 8, "token_end": 9, "ko_meaning": "날들" },
+        { "token_start": 10, "token_end": 10, "ko_meaning": "~의" },
+        { "token_start": 11, "token_end": 11, "ko_meaning": "나의" },
+        { "token_start": 12, "token_end": 12, "ko_meaning": "삶, 생애" },
+        { "token_start": 13, "token_end": 13, "ko_meaning": "그리고" },
+        { "token_start": 14, "token_end": 14, "ko_meaning": "나는" },
+        { "token_start": 15, "token_end": 15, "ko_meaning": "~할 것이다" },
+        { "token_start": 17, "token_end": 18, "ko_meaning": "~ 안에, ~에서" },
+        { "token_start": 19, "token_end": 19, "ko_meaning": "집" },
+        { "token_start": 20, "token_end": 20, "ko_meaning": "~의" },
+        { "token_start": 21, "token_end": 22, "ko_meaning": "주님" }
+      ],
+      "krv": "나의 평생에 선하심과 인자하심이 정녕 나를 따르리니 내가 여호와의 집에 영원히 거하리로다",
+      "ko_note": "영어의 the LORD 자리에 개역한글은 '여호와'라고 적었고, 이 앱의 해석은 '주님'으로 옮겼어요. 영어의 mercy 자리에 개역한글은 '인자하심'이라고 적었어요.",
+      "audio_url": null
+    }
+  ],
+  "lexemes": [
+    {
+      "lemma": "surely",
+      "kind": "word",
+      "pos": "adverb",
+      "cefr": "B1",
+      "register": "everyday",
+      "ko_meaning": "반드시, 틀림없이"
+    },
+    { "lemma": "goodness", "kind": "word", "pos": "noun", "register": "everyday", "ko_meaning": "선함" },
+    { "lemma": "mercy", "kind": "word", "pos": "noun", "cefr": "B2", "register": "everyday", "ko_meaning": "자비" },
+    { "lemma": "dwell", "kind": "word", "pos": "verb", "register": "literary", "ko_meaning": "살다, 거주하다" },
+    { "lemma": "forever", "kind": "word", "pos": "adverb", "cefr": "A2", "register": "everyday", "ko_meaning": "영원히" }
+  ],
+  "relations": [],
+  "chunks": [
+    {
+      "lemma": "surely",
+      "surface": "Surely",
+      "token_start": 0,
+      "token_end": 0,
+      "note_ko": "여기서는 '반드시'라는 뜻이에요. 일상에서는 '분명히 ~일 텐데'처럼 짐작을 말할 때 많이 써요."
+    },
+    { "lemma": "goodness", "surface": "goodness", "token_start": 1, "token_end": 1 },
+    { "lemma": "mercy", "surface": "mercy", "token_start": 3, "token_end": 3 },
+    {
+      "lemma": "dwell",
+      "surface": "dwell",
+      "token_start": 16,
+      "token_end": 16,
+      "note_ko": "주로 글에서 쓰고, 일상에서는 live라고 해요."
+    },
+    { "lemma": "forever", "surface": "forever", "token_start": 23, "token_end": 23 }
+  ],
+  "usage_examples": [],
+  "steps": [
+    {
+      "type": "decode",
+      "payload": {
+        "verse_id": "Ps.23.6",
+        "min_listens": 1,
+        "phrases": [
+          { "token_start": 0, "token_end": 3 },
+          { "token_start": 4, "token_end": 6 },
+          { "token_start": 7, "token_end": 12 },
+          { "token_start": 13, "token_end": 16 },
+          { "token_start": 17, "token_end": 23 }
+        ]
+      }
+    },
+    {
+      "type": "warmup",
+      "payload": {
+        "allow_skip_known": true,
+        "cards": [
+          {
+            "lemma": "surely",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["반드시, 틀림없이", "아마, 어쩌면", "갑자기, 별안간", "천천히, 느리게"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "goodness",
+            "mode": "find_in_verse",
+            "choices_ko": ["선함", "어둠", "슬픔", "아름다움"],
+            "answer_index": 0
+          },
+          { "lemma": "mercy", "mode": "audio_to_meaning", "choices_ko": ["자비", "분노", "지혜", "능력"], "answer_index": 0 },
+          {
+            "lemma": "dwell",
+            "mode": "audio_to_word",
+            "choices_ko": ["살다, 거주하다", "떠나다, 벗어나다", "짓다, 세우다", "방문하다, 찾아가다"],
+            "choices_en": ["dwell", "well", "tell", "drill"],
+            "answer_index": 0
+          },
+          {
+            "lemma": "forever",
+            "mode": "audio_to_meaning",
+            "choices_ko": ["영원히", "잠시", "가끔", "이미"],
+            "answer_index": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "grammar",
+      "payload": {
+        "verse_id": "Ps.23.6",
+        "pattern": "will + 동사",
+        "phrase": { "token_start": 4, "token_end": 6 },
+        "explanation_ko": "'~할 것이다'라는 뜻이에요. 레슨 1에서 본 shall과 같은 자리에 와요. 뒤에 오는 동사에는 -s가 붙지 않아요.",
+        "points_ko": ["dwell은 주로 글에서 쓰고, 일상에서는 live라고 해요."],
+        "prompt_ko": "빈칸에 들어갈 말을 고르세요",
+        "question": "She will ____ you tomorrow.",
+        "choices": ["call", "calls", "called"],
+        "answer_index": 0,
+        "note_ko": "'그녀는 내일 너에게 전화할 것이다'라는 뜻이에요. She 뒤라도 will이 있으면 동사를 원래 모양으로 써요."
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 1,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.6",
+            "blocks": ["내가", "사는", "모든", "날 동안", "선하심과", "자비가", "반드시", "나를", "따를 것이다"],
+            "distractors": ["미움이", "떠날 것이다"],
+            "accepted_orders": [
+              [0, 1, 2, 3, 4, 5, 7, 6, 8],
+              [0, 1, 2, 3, 6, 4, 5, 7, 8],
+              [0, 1, 2, 3, 6, 7, 4, 5, 8],
+              [0, 1, 2, 3, 7, 4, 5, 6, 8],
+              [0, 1, 2, 3, 7, 6, 4, 5, 8],
+              [4, 5, 0, 1, 2, 3, 6, 7, 8],
+              [4, 5, 0, 1, 2, 3, 7, 6, 8],
+              [4, 5, 6, 0, 1, 2, 3, 7, 8],
+              [4, 5, 6, 7, 0, 1, 2, 3, 8],
+              [4, 5, 7, 0, 1, 2, 3, 6, 8],
+              [4, 5, 7, 6, 0, 1, 2, 3, 8],
+              [6, 0, 1, 2, 3, 4, 5, 7, 8],
+              [6, 0, 1, 2, 3, 7, 4, 5, 8],
+              [6, 4, 5, 0, 1, 2, 3, 7, 8],
+              [6, 4, 5, 7, 0, 1, 2, 3, 8],
+              [6, 7, 0, 1, 2, 3, 4, 5, 8],
+              [6, 7, 4, 5, 0, 1, 2, 3, 8],
+              [7, 0, 1, 2, 3, 4, 5, 6, 8],
+              [7, 0, 1, 2, 3, 6, 4, 5, 8],
+              [7, 4, 5, 0, 1, 2, 3, 6, 8],
+              [7, 4, 5, 6, 0, 1, 2, 3, 8],
+              [7, 6, 0, 1, 2, 3, 4, 5, 8],
+              [7, 6, 4, 5, 0, 1, 2, 3, 8]
+            ],
+            "ko_chunks": [
+              { "lemma": "goodness", "block_start": 4, "block_end": 4 },
+              { "lemma": "mercy", "block_start": 5, "block_end": 5 },
+              { "lemma": "surely", "block_start": 6, "block_end": 6 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "assemble",
+      "payload": {
+        "part": 2,
+        "tasks": [
+          {
+            "mode": "translate_ko",
+            "verse_id": "Ps.23.6",
+            "blocks": ["그리고", "나는", "주님의", "집에서", "영원히", "살 것이다"],
+            "distractors": ["잠시", "일할 것이다"],
+            "accepted_orders": [[0, 1, 4, 2, 3, 5], [0, 2, 3, 1, 4, 5], [0, 2, 3, 4, 1, 5], [0, 4, 1, 2, 3, 5], [0, 4, 2, 3, 1, 5]],
+            "ko_chunks": [
+              { "lemma": "forever", "block_start": 4, "block_end": 4 },
+              { "lemma": "dwell", "block_start": 5, "block_end": 5 }
+            ]
+          }
+        ]
+      }
+    },
+    { "type": "write", "payload": {"verse_id": "Ps.23.6", "blanks": [5, 19], "distractors": ["fallen", "happy"]} }
+  ]
+}
