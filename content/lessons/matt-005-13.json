@@ -29,7 +29,7 @@
   ],
   "chunks": [
     { "lemma": "the salt of the earth", "surface": "the salt of the earth", "token_start": 2, "token_end": 6,
-      "note_ko": "오늘날에는 꾸밈없고 선량한 사람을 칭찬할 때 씁니다." }
+      "note_ko": "이 구절에서는 '세상의 소금'이라는 비유이고, earth는 '세상'을 뜻해요. 오늘날에는 꾸밈없고 선량한 사람을 칭찬할 때 써요." }
   ],
   "usage_examples": [
     {
@@ -42,7 +42,7 @@
   ],
   "steps": [
     { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1, "phrases": [
-      { "token_start": 0, "token_end": 1 }, { "token_start": 2, "token_end": 3 }, { "token_start": 4, "token_end": 6 }
+      { "token_start": 0, "token_end": 1 }, { "token_start": 2, "token_end": 6 }
     ] } },
     { "type": "warmup", "payload": { "allow_skip_known": true, "cards": [
       { "lemma": "salt", "mode": "audio_to_meaning", "choices_ko": ["소금", "설탕", "모래", "물"], "answer_index": 0 },

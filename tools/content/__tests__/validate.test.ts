@@ -106,7 +106,7 @@ test.each<[string, Break, RegExp]>([
   ['없는 활동', (l) => { (transfer(l, 'speak') as { mode: string }).mode = 'typing'; }, /transfer: 쓸 수 없는 문제 유형 "typing"/],
   // 한국어로 번역하기
   ['한국어로 번역하기가 없음', (l) => { payload(l, 'assemble').tasks.pop(); }, /한국어로 번역하기가 0개/],
-  ['블록을 이으면 해석과 다름', (l) => { translation(l).blocks[4] = '만드셨다'; }, /구간 해석 .*와 다름/],
+  ['블록을 이으면 해석과 다름', (l) => { translation(l).blocks[4] = '지으셨다'; }, /구간 해석 .*와 다름/],
   ['한국어 오답 블록이 없음', (l) => { translation(l).distractors = []; }, /한국어 오답 블록이 없음/],
   ['한국어 오답 블록이 정답과 같음', (l) => { translation(l).distractors.push('땅을.'); }, /오답 블록 "땅을."가 정답 블록과 같음/],
   ['한국어 오답 블록이 표현의 뜻과 같음', (l) => { translation(l).distractors.push('지구를'); }, /오답 블록 "지구를"가 구간의 표현과 뜻이 같음/],
@@ -126,7 +126,7 @@ test.each<[string, Break, RegExp]>([
   ['상황의 오답이 1개', (l) => { transfer(l, 'situation').choices_ko.splice(2); }, /상황 고르기: 오답 보기가 1개/],
   ['상황의 정답이 0번이 아님', (l) => { transfer(l, 'situation').answer_index = 1; }, /상황 고르기: 정답은 0번/],
   ['상황이 겹침', (l) => { const { choices_ko: c } = transfer(l, 'situation'); c[2] = c[1]!; }, /상황 고르기: 보기가 겹침/],
-  ['끊어 읽기가 구간을 넘어감', (l) => { phrases(l)[2]!.token_end = 7; }, /구간의 끝 6에 맞지 않음/],
+  ['끊어 읽기가 구간을 넘어감', (l) => { phrases(l)[1]!.token_end = 7; }, /구간의 끝 6에 맞지 않음/],
 ])('구간 레슨: %s', (_name, breakIt, message) => {
   expect(errorsAfter(matthew, breakIt)).toContainEqual(expect.stringMatching(message));
 });

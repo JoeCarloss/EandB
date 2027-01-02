@@ -14,7 +14,7 @@
       "text": "In the beginning, God created the heavens and the earth.",
       "tokens": ["In", "the", "beginning", "God", "created", "the", "heavens", "and", "the", "earth"],
       "excerpt": { "token_start": 0, "token_end": 9 },
-      "excerpt_ko": "맨 처음에 하나님께서 하늘과 땅을 창조하셨다.",
+      "excerpt_ko": "맨 처음에 하나님은 하늘과 땅을 만드셨다.",
       "krv": "태초에 하나님이 천지를 창조하시니라",
       "audio_url": null
     }
@@ -33,7 +33,7 @@
     { "lemma": "in the beginning", "surface": "In the beginning", "token_start": 0, "token_end": 2 },
     { "lemma": "create", "surface": "created", "token_start": 4, "token_end": 4 },
     { "lemma": "the heavens", "surface": "the heavens", "token_start": 5, "token_end": 6,
-      "note_ko": "일상 회화에서는 the sky라고 합니다. heavens(복수)는 시·성경·연설에서 쓰는 표현입니다." },
+      "note_ko": "일상 회화에서는 the sky라고 해요. heavens(복수)는 시나 성경처럼 문학적인 글에서 써요." },
     { "lemma": "earth", "surface": "the earth", "token_start": 8, "token_end": 9 }
   ],
   "usage_examples": [
@@ -57,7 +57,7 @@
     ] } },
     { "type": "assemble", "payload": { "tasks": [
       { "mode": "translate_ko", "verse_id": "Gen.1.1",
-        "blocks": ["맨 처음에", "하나님께서", "하늘과", "땅을", "창조하셨다"],
+        "blocks": ["맨 처음에", "하나님은", "하늘과", "땅을", "만드셨다"],
         "distractors": ["바다를", "나누셨다"],
         "accepted_orders": [[1, 0, 2, 3, 4], [0, 2, 3, 1, 4], [1, 2, 3, 0, 4], [2, 3, 0, 1, 4], [2, 3, 1, 0, 4]],
         "ko_chunks": [
@@ -71,12 +71,12 @@
     { "type": "transfer", "payload": { "target_lemma": "in the beginning", "tasks": [
       { "mode": "usage",
         "choices": [
-          "In the beginning, English was hard for me, but now I enjoy it.",
-          "Let's meet in the beginning at three o'clock.",
-          "I put my keys in the beginning of my bag."
+          "I was shy in the beginning, but now I have many friends.",
+          "The bus comes in the beginning of three o'clock, but I am late.",
+          "I put my keys in the beginning of my bag, but now they are gone."
         ],
         "answer_index": 0,
-        "note_ko": "'처음에는'이라는 뜻이에요. 만나는 시각이나 물건을 둔 곳을 말할 때는 쓰지 않아요." },
+        "note_ko": "'처음에는'이라는 뜻이에요. 버스가 오는 시각이나 물건을 둔 곳을 말할 때는 쓰지 않아요." },
       { "mode": "speak" }
     ] } }
   ]

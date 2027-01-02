@@ -43,7 +43,7 @@ test('레슨을 다섯 단계 순서의 화면으로 펼친다', async () => {
   });
   expect(lesson.pages[6]).toMatchObject({
     verseId: 'Gen.1.1',
-    blocks: ['맨 처음에', '하나님께서', '하늘과', '땅을', '창조하셨다'],
+    blocks: ['맨 처음에', '하나님은', '하늘과', '땅을', '만드셨다'],
     acceptedOrders: { length: 5 },
     koChunks: [
       { lexemeId: 1, tokenStart: 0, tokenEnd: 0 },
@@ -52,7 +52,7 @@ test('레슨을 다섯 단계 순서의 화면으로 펼친다', async () => {
       { lexemeId: 2, tokenStart: 4, tokenEnd: 4 },
     ],
   });
-  expect(lesson.pages[7]).toMatchObject({ excerpt: { text }, excerptKo: '맨 처음에 하나님께서 하늘과 땅을 창조하셨다.' });
+  expect(lesson.pages[7]).toMatchObject({ excerpt: { text }, excerptKo: '맨 처음에 하나님은 하늘과 땅을 만드셨다.' });
   const example = "In the beginning, I didn't like my new job, but now I love it.";
   expect(lesson.pages[8]).toMatchObject({ idiomMeaning: null, example: { text: example } });
   expect(lesson.pages[9]).toMatchObject({
@@ -70,7 +70,7 @@ test('구간 레슨은 절 전체를 보여주고 구간만 학습한다', async
     translationId: 'engbsb',
     excerpt: { before: '', after: expect.stringMatching(/^ But if the salt .* by men\.$/), isPartial: true },
   });
-  expect(pages[1]).toMatchObject({ phrases: ['You are ', 'the salt ', 'of the earth.'] });
+  expect(pages[1]).toMatchObject({ phrases: ['You are ', 'the salt of the earth.'] });
   expect(pages[3]).toMatchObject({
     lemma: 'earth', koMeaning: '땅, 지구', choices: ['earth', 'ear', 'east', 'heart'], answerIndex: 0, canSkip: true,
   });
