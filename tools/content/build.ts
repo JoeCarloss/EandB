@@ -41,26 +41,15 @@ export function replaceLemmas(value: unknown, idOf: (lemma: string) => number): 
   );
 }
 
-/** 원본에서 생략할 수 있는 영어 보기와 오답 블록을 채운다. 앱은 항상 값이 있다고 보고 읽는다. */
+/** 원본에서 생략할 수 있는 영어 보기를 채운다. 앱은 항상 값이 있다고 보고 읽는다. */
 function fillDefaults(step: Step, graph: LexemeGraph): Step {
-  if (step.type === 'warmup') {
-    const cards = step.payload.cards.map((card) =>
-      card.mode === 'audio_to_word' && !card.choices_en
-        ? { ...card, choices_en: [card.lemma, ...pickWrongWords(card.lemma, graph)] }
-        : card,
-    );
-    return { ...step, payload: { ...step.payload, cards } };
-  }
-  if (step.type === 'assemble') {
-    const { tasks } = step.payload;
-    const filled = tasks.map((task) => {
-      if (task.mode !== 'listen_build' || task.distractors) return task;
-      const same = tasks.find((other) => other.mode === 'word_bank' && other.verse_id === task.verse_id);
-      return { ...task, distractors: same?.mode === 'word_bank' ? same.distractors : [] };
-    });
-    return { ...step, payload: { tasks: filled } };
-  }
-  return step;
+  if (step.type !== 'warmup') return step;
+  const cards = step.payload.cards.map((card) =>
+    card.mode === 'audio_to_word' && !card.choices_en
+      ? { ...card, choices_en: [card.lemma, ...pickWrongWords(card.lemma, graph)] }
+      : card,
+  );
+  return { ...step, payload: { ...step.payload, cards } };
 }
 
 interface DatabaseContent {

@@ -1,15 +1,14 @@
 import { pickWrongWords, senses, type LexemeGraph } from './lexeme-graph.ts';
-import type { AssembleTask, LessonSource, Step, Verse, WarmupCard } from './types.ts';
+import type { LessonSource, Step, TransferTask, TranslateTask, Verse, WarmupCard } from './types.ts';
 
-const STEP_ORDER = ['warmup', 'decode', 'assemble', 'transfer'];
-const TASK_MODES = ['cloze', 'translate_ko', 'listen_build', 'word_bank'];
+const STEP_ORDER = ['decode', 'warmup', 'assemble', 'recall', 'transfer'];
 const MIN_CARDS = 2;
 const MAX_CARDS = 5;
-const MIN_WRONG_CHOICES = 3;
-/** 짝 맞추기는 표현이 이보다 적으면 문제가 되지 않는다. */
-const MIN_MATCH_PAIRS = 3;
-
-type TaskOf<M extends AssembleTask['mode']> = Extract<AssembleTask, { mode: M }>;
+/** 단어 카드는 4지선다 */
+const MIN_WRONG_CARD_CHOICES = 3;
+/** 상황과 문장은 읽을 양이 많아 3지선다까지 허용한다. */
+const MIN_WRONG_TRANSFER_CHOICES = 2;
+const MAX_TRANSFER_TASKS = 2;
 
 const stepsOf = <T extends Step['type']>(source: LessonSource, type: T) =>
   source.steps.filter((step): step is Extract<Step, { type: T }> => step.type === type);
@@ -20,16 +19,39 @@ const isInteger = (value: unknown): value is number => Number.isInteger(value);
 /** 공백과 문장부호를 뺀 한국어. 글자와 숫자만 남긴다. */
 const koreanOnly = (text: string) => text.replace(/[^\p{L}\p{N}]/gu, '');
 
-/** 4지선다의 공통 규칙. 정답은 0번에 두고, 순서는 앱이 섞는다. */
-function checkChoices(label: string, choices: string[], answerIndex: number): string[] {
+/** 고르는 문제의 공통 규칙. 정답은 0번에 두고, 순서는 앱이 섞는다. */
+function checkChoices(label: string, choices: string[], answerIndex: number, minWrong: number): string[] {
+  const wrong = choices.length - 1;
   return [
     ...(answerIndex === 0 ? [] : [`${label}: 정답은 0번에 두어야 함`]),
-    ...(choices.length - 1 >= MIN_WRONG_CHOICES ? [] : [`${label}: 오답 보기가 ${choices.length - 1}개임 (3개 이상)`]),
+    ...(wrong >= minWrong ? [] : [`${label}: 오답 보기가 ${wrong}개임 (${minWrong}개 이상)`]),
     ...(hasDuplicate(choices) ? [`${label}: 보기가 겹침`] : []),
   ];
 }
 
-function checkCard(card: WarmupCard, graph: LexemeGraph): string[] {
+const chunksOf = (source: LessonSource, verse: Verse) =>
+  source.chunks.filter((chunk) => (chunk.verse_id ?? source.verses[0]!.verse_id) === verse.verse_id);
+
+/** 구간 안에 있는 청크 */
+const excerptChunks = (source: LessonSource) =>
+  source.verses.flatMap((verse) =>
+    chunksOf(source, verse).filter(
+      (chunk) => chunk.token_start >= verse.excerpt.token_start && chunk.token_end <= verse.excerpt.token_end,
+    ),
+  );
+
+/** 구절에서 찾을 표현이 구간에 있어야 하고, 뜻이 같은 다른 표현이 함께 있으면 안 된다. */
+function checkFindable(label: string, lemma: string, source: LessonSource, synonyms: string[]): string[] {
+  const lemmas = excerptChunks(source).map((chunk) => chunk.lemma);
+  return [
+    ...(lemmas.includes(lemma) ? [] : [`${label}: 구간 안에 찾을 청크가 없음`]),
+    ...lemmas
+      .filter((other) => synonyms.includes(other))
+      .map((other) => `${label}: 구간에 뜻이 같은 "${other}"가 있어 정답이 둘임`),
+  ];
+}
+
+function checkCard(card: WarmupCard, source: LessonSource, graph: LexemeGraph): string[] {
   const label = `카드 "${card.lemma}"`;
   const lexeme = graph.lexemes.get(card.lemma);
   if (!lexeme) return []; // 정의되지 않은 lemma는 다른 검사가 찾는다
@@ -39,7 +61,7 @@ function checkCard(card: WarmupCard, graph: LexemeGraph): string[] {
     [card.lemma, ...synonyms].flatMap((lemma) => senses(graph.lexemes.get(lemma)?.ko_meaning ?? '')),
   );
   const errors = [
-    ...checkChoices(label, card.choices_ko, card.answer_index),
+    ...checkChoices(label, card.choices_ko, card.answer_index, MIN_WRONG_CARD_CHOICES),
     ...(answer === lexeme.ko_meaning ? [] : [`${label}: 정답 "${answer}"가 뜻 "${lexeme.ko_meaning}"과 다름`]),
     ...wrong
       .filter((choice) => senses(choice).some((sense) => sameMeaning.has(sense)))
@@ -51,12 +73,14 @@ function checkCard(card: WarmupCard, graph: LexemeGraph): string[] {
   if (card.mode === 'audio_to_word') {
     const words = card.choices_en ?? [card.lemma, ...pickWrongWords(card.lemma, graph)];
     errors.push(
-      ...checkChoices(`${label}의 영어 보기`, words, 0),
+      ...checkChoices(`${label}의 영어 보기`, words, 0, MIN_WRONG_CARD_CHOICES),
       ...(words[0] === card.lemma ? [] : [`${label}의 영어 보기: 정답이 표현과 다름`]),
       ...words
         .filter((word) => synonyms.includes(word))
         .map((word) => `${label}의 영어 보기: "${word}"가 정답과 뜻이 같음`),
     );
+  } else if (card.mode === 'find_in_verse') {
+    errors.push(...checkFindable(label, card.lemma, source, synonyms));
   } else if (card.mode !== 'audio_to_meaning') {
     errors.push(`${label}: 알 수 없는 유형 "${card.mode}"`);
   }
@@ -64,39 +88,51 @@ function checkCard(card: WarmupCard, graph: LexemeGraph): string[] {
 }
 
 function checkWarmup(source: LessonSource, graph: LexemeGraph): string[] {
-  const payloads = stepsOf(source, 'warmup').map((step) => step.payload);
-  const cards = payloads.flatMap((payload) => payload.cards);
-  const needsMatch = payloads.some((payload) => payload.match);
+  const cards = stepsOf(source, 'warmup').flatMap((step) => step.payload.cards);
   return [
     ...(cards.length < MIN_CARDS || cards.length > MAX_CARDS
       ? [`warmup 카드가 ${cards.length}개임 (${MIN_CARDS}~${MAX_CARDS}개여야 함)`]
       : []),
-    ...(needsMatch && new Set(cards.map((card) => card.lemma)).size < MIN_MATCH_PAIRS
-      ? [`짝 맞추기를 쓰려면 표현이 ${MIN_MATCH_PAIRS}개 이상이어야 함`]
-      : []),
-    ...cards.flatMap((card) => checkCard(card, graph)),
+    ...cards.flatMap((card) => checkCard(card, source, graph)),
   ];
 }
 
-const chunksOf = (source: LessonSource, verse: Verse) =>
-  source.chunks.filter((chunk) => (chunk.verse_id ?? source.verses[0]!.verse_id) === verse.verse_id);
-
-/** 구간에 나오는 표현과 뜻이 같은 단어를 오답 블록으로 주면 맞는 답을 틀렸다고 하게 된다. */
-function checkEnglishBlocks(source: LessonSource, verse: Verse, distractors: string[], graph: LexemeGraph): string[] {
-  const { token_start: start, token_end: end } = verse.excerpt;
-  const used = new Set(verse.tokens.slice(start, end + 1).map((token) => token.toLowerCase()));
-  const sameMeaning = new Set(
-    chunksOf(source, verse)
-      .flatMap((chunk) => graph.synonymsOf(chunk.lemma))
-      .flatMap((lemma) => lemma.toLowerCase().split(' '))
-      .filter((word) => !used.has(word)),
-  );
-  return distractors
-    .filter((word) => sameMeaning.has(word.toLowerCase()))
-    .map((word) => `오답 블록 "${word}"가 구간의 표현과 뜻이 같음`);
+/** 끊어 읽는 덩어리는 구간의 처음부터 끝까지 빈틈과 겹침 없이 이어져야 한다. */
+function checkPhrases(source: LessonSource): string[] {
+  return stepsOf(source, 'decode').flatMap(({ payload: { verse_id: id, phrases } }) => {
+    const verse = source.verses.find((item) => item.verse_id === id);
+    if (!verse || phrases === undefined) return [];
+    let next = verse.excerpt.token_start;
+    for (const { token_start: start, token_end: end } of phrases) {
+      if (start !== next || !isInteger(end) || end < start) {
+        return [`끊어 읽기: 덩어리 ${start}~${end}가 앞과 이어지지 않음 (${next}부터여야 함)`];
+      }
+      next = end + 1;
+    }
+    return [
+      ...(next === verse.excerpt.token_end + 1 ? [] : [`끊어 읽기: 덩어리가 구간의 끝 ${verse.excerpt.token_end}에 맞지 않음`]),
+      ...(phrases.length >= 2 ? [] : ['끊어 읽기: 덩어리가 2개 이상이어야 함']),
+    ];
+  });
 }
 
-function checkTranslation(source: LessonSource, verse: Verse, task: TaskOf<'translate_ko'>): string[] {
+/** 조사를 뗀 말. '하늘을' → '하늘' */
+const withoutParticle = (block: string) => koreanOnly(block).replace(/(?<=.)(을|를|은|는|이|가|의|에|과|와)$/, '');
+
+/**
+ * 구간의 표현과 뜻이 같은 말이나 조사만 다른 말을 오답 블록으로 주면 맞는 답을 틀렸다고 하게 된다.
+ * 명사만 찾을 수 있다. 활용한 동사(만드셨다)는 검수에서 확인한다.
+ */
+function findSameMeaningBlocks(source: LessonSource, verse: Verse, blocks: string[], graph: LexemeGraph): string[] {
+  const meanings = new Set(
+    chunksOf(source, verse)
+      .flatMap(({ lemma }) => [lemma, ...graph.synonymsOf(lemma)])
+      .flatMap((lemma) => senses(graph.lexemes.get(lemma)?.ko_meaning ?? '').map(koreanOnly)),
+  );
+  return blocks.filter((block) => meanings.has(koreanOnly(block)) || meanings.has(withoutParticle(block)));
+}
+
+function checkTranslation(source: LessonSource, verse: Verse, task: TranslateTask, graph: LexemeGraph): string[] {
   const { blocks, distractors, accepted_orders: orders = [], ko_chunks: ranges } = task;
   const all = blocks.map((_, index) => index).join();
   const answers = new Set(blocks.map(koreanOnly));
@@ -111,6 +147,9 @@ function checkTranslation(source: LessonSource, verse: Verse, task: TaskOf<'tran
     ...distractors
       .filter((block) => answers.has(koreanOnly(block)))
       .map((block) => `한국어 오답 블록 "${block}"가 정답 블록과 같음`),
+    ...findSameMeaningBlocks(source, verse, distractors, graph).map(
+      (block) => `한국어 오답 블록 "${block}"가 구간의 표현과 뜻이 같음`,
+    ),
     ...orders
       .filter((order) => [...order].sort((a, b) => a - b).join() !== all)
       .map((order) => `accepted_orders [${order}]가 모든 블록을 한 번씩 쓰지 않음`),
@@ -123,54 +162,62 @@ function checkTranslation(source: LessonSource, verse: Verse, task: TaskOf<'tran
   ];
 }
 
-/** 영어로 완성하기는 학습자가 완성한 번역을 보고 푼다. 그래서 번역이 먼저 있어야 한다. */
-function checkTaskOrder(tasks: AssembleTask[], verseId: string): string[] {
-  const positions = (mode: 'translate_ko' | 'word_bank') =>
-    tasks.flatMap((task, index) => (task.mode === mode && task.verse_id === verseId ? [index] : []));
-  const translate = positions('translate_ko');
-  const build = positions('word_bank');
-  return [
-    ...(translate.length === 1 ? [] : [`${verseId}: 한국어로 번역하기가 ${translate.length}개임 (1개여야 함)`]),
-    ...(build.length === 1 ? [] : [`${verseId}: 영어로 완성하기가 ${build.length}개임 (1개여야 함)`]),
-    ...(translate.length === 1 && build.length === 1 && translate[0]! > build[0]!
-      ? [`${verseId}: 한국어로 번역하기가 영어로 완성하기보다 뒤에 있음`]
-      : []),
-  ];
-}
-
 function checkAssemble(source: LessonSource, graph: LexemeGraph): string[] {
   const tasks = stepsOf(source, 'assemble').flatMap((step) => step.payload.tasks);
-  const verses = new Map(source.verses.map((verse) => [verse.verse_id, verse]));
   return [
-    ...source.verses.flatMap((verse) => checkTaskOrder(tasks, verse.verse_id)),
-    ...tasks.flatMap((task): string[] => {
-      if (!TASK_MODES.includes(task.mode)) return [`알 수 없는 문제 유형 "${task.mode}"`];
-      if (task.mode === 'cloze') {
-        const synonyms = graph.synonymsOf(task.target_lemma);
-        return [
-          ...checkChoices('빈칸 문제', task.choices, task.answer_index),
-          ...task.choices
-            .filter((choice) => synonyms.includes(choice))
-            .map((choice) => `빈칸 문제: 보기 "${choice}"가 정답과 뜻이 같음`),
-        ];
-      }
-      const verse = verses.get(task.verse_id);
-      if (!verse) return []; // 없는 구절은 다른 검사가 찾는다
-      return task.mode === 'translate_ko'
-        ? checkTranslation(source, verse, task)
-        : checkEnglishBlocks(source, verse, task.distractors ?? [], graph);
+    ...tasks
+      .filter((task) => task.mode !== 'translate_ko')
+      .map((task) => `assemble: 쓸 수 없는 문제 유형 "${task.mode}"`),
+    ...source.verses.flatMap((verse) => {
+      const mine = tasks.filter((task) => task.mode === 'translate_ko' && task.verse_id === verse.verse_id);
+      return [
+        ...(mine.length === 1 ? [] : [`${verse.verse_id}: 한국어로 번역하기가 ${mine.length}개임 (1개여야 함)`]),
+        ...mine.flatMap((task) => checkTranslation(source, verse, task, graph)),
+      ];
     }),
   ];
 }
 
-/** 네 단계의 순서와 각 문제를 검사한다. transfer 표현은 validate.ts가 함께 검사한다. */
+function checkTransferTask(task: TransferTask): string[] {
+  switch (task.mode) {
+    case 'situation':
+      return checkChoices('상황 고르기', task.choices_ko, task.answer_index, MIN_WRONG_TRANSFER_CHOICES);
+    case 'usage':
+      return [
+        ...checkChoices('문장 고르기', task.choices, task.answer_index, MIN_WRONG_TRANSFER_CHOICES),
+        ...(task.note_ko?.trim() ? [] : ['문장 고르기: 오답이 어색한 이유(note_ko)가 없음']),
+      ];
+    case 'cloze':
+    case 'speak':
+      return [];
+    default:
+      return [`transfer: 쓸 수 없는 문제 유형 "${(task as { mode: string }).mode}"`];
+  }
+}
+
+function checkTransfer(source: LessonSource): string[] {
+  return stepsOf(source, 'transfer').flatMap(({ payload: { tasks = [] } }) => [
+    ...(tasks.length >= 1 && tasks.length <= MAX_TRANSFER_TASKS
+      ? []
+      : [`transfer 활동이 ${tasks.length}개임 (1~${MAX_TRANSFER_TASKS}개여야 함)`]),
+    ...(tasks.some((task) => task.mode !== 'speak') ? [] : ['transfer에 채점하는 문제가 없음']),
+    ...(hasDuplicate(tasks.map((task) => task.mode)) ? ['transfer에 같은 활동이 두 번 나옴'] : []),
+    ...tasks.flatMap(checkTransferTask),
+  ]);
+}
+
+/** 단계의 순서와 각 문제를 검사한다. transfer 표현은 validate.ts가 함께 검사한다. */
 export function validateSteps(source: LessonSource, graph: LexemeGraph): string[] {
   const order = source.steps.map((step) => step.type);
+  const hasMatch = stepsOf(source, 'warmup').some((step) => 'match' in step.payload);
   return [
     ...(order.join() === STEP_ORDER.join()
       ? []
       : [`단계가 ${STEP_ORDER.join(', ')} 순서로 한 번씩 있어야 함 (현재 ${order.join(', ')})`]),
+    ...(hasMatch ? ['짝 맞추기(match)는 쓰지 않음'] : []),
+    ...checkPhrases(source),
     ...checkWarmup(source, graph),
     ...checkAssemble(source, graph),
+    ...checkTransfer(source),
   ];
 }

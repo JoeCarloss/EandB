@@ -127,12 +127,16 @@ export function gradeTokens(expectedTokens: string[], answerTokens: string[]): G
   };
 }
 
-/** 틀린 위치를 포함하는 표현의 ID. 어느 청크에도 없는 단어("God" 등)는 결과에 나오지 않는다. */
-export function findWrongLexemeIds(wrongPositions: number[], chunks: ChunkRange[]): number[] {
+/** 주어진 위치를 포함하는 표현의 ID. 어느 청크에도 없는 단어("God" 등)는 결과에 나오지 않는다. */
+export function findLexemeIdsAt(positions: number[], chunks: ChunkRange[]): number[] {
   const ids = chunks
     .filter((chunk) =>
-      wrongPositions.some((position) => position >= chunk.tokenStart && position <= chunk.tokenEnd),
+      positions.some((position) => position >= chunk.tokenStart && position <= chunk.tokenEnd),
     )
     .map((chunk) => chunk.lexemeId);
   return [...new Set(ids)];
 }
+
+/** 구절 속에서 표현 찾기. 누른 단어가 그 표현의 일부이면 정답이다. */
+export const isTokenOf = (lexemeId: number, position: number, chunks: ChunkRange[]): boolean =>
+  findLexemeIdsAt([position], chunks).includes(lexemeId);

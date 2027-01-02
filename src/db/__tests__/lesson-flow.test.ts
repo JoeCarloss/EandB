@@ -27,18 +27,19 @@ beforeEach(async () => {
 });
 afterEach(() => opened.close());
 
-test('레슨을 4단계 순서의 화면으로 펼친다', async () => {
+test('레슨을 다섯 단계 순서의 화면으로 펼친다', async () => {
   const lesson = await loadLesson(db, new FallbackGenerator(db), LESSON);
   expect(lesson.pages.map((page) => page.kind)).toEqual([
-    'warmup', 'warmup', 'warmup', 'warmup', 'decode', 'cloze', 'translate_ko', 'word_bank', 'example', 'transfer_check',
+    'decode', 'phrases', 'warmup', 'find_in_verse', 'warmup', 'warmup', 'translate_ko', 'recall', 'example', 'usage', 'speak',
   ]);
-  expect(lesson.pages[0]).toMatchObject({ lemma: 'in the beginning', canSkip: true });
-  expect(lesson.pages[4]).toMatchObject({
-    excerpt: { text: 'In the beginning, God created the heavens and the earth.', isPartial: false, chunks: { length: 4 } },
+  const text = 'In the beginning, God created the heavens and the earth.';
+  expect(lesson.pages[0]).toMatchObject({ excerpt: { text, isPartial: false, chunks: { length: 4 } } });
+  expect(lesson.pages[1]).toMatchObject({
+    phrases: ['In the beginning, ', 'God created ', 'the heavens and the earth.'],
   });
-  expect(lesson.pages[8]).toMatchObject({
-    idiomMeaning: null,
-    example: { text: "In the beginning, I didn't like my new job, but now I love it." },
+  expect(lesson.pages[2]).toMatchObject({ lemma: 'in the beginning', canSkip: true });
+  expect(lesson.pages[3]).toMatchObject({
+    lexemeId: 2, lemma: 'create', koMeaning: '창조하다, 만들어 내다', verseId: 'Gen.1.1', excerpt: { text }, canSkip: true,
   });
   expect(lesson.pages[6]).toMatchObject({
     verseId: 'Gen.1.1',
@@ -51,32 +52,38 @@ test('레슨을 4단계 순서의 화면으로 펼친다', async () => {
       { lexemeId: 2, tokenStart: 4, tokenEnd: 4 },
     ],
   });
-  expect(lesson.pages[7]).toMatchObject({
-    verseId: 'Gen.1.1',
-    excerpt: { text: 'In the beginning, God created the heavens and the earth.', tokens: { length: 10 } },
-    promptKo: '맨 처음에 하나님께서 하늘과 땅을 창조하셨다.',
+  expect(lesson.pages[7]).toMatchObject({ excerpt: { text }, excerptKo: '맨 처음에 하나님께서 하늘과 땅을 창조하셨다.' });
+  const example = "In the beginning, I didn't like my new job, but now I love it.";
+  expect(lesson.pages[8]).toMatchObject({ idiomMeaning: null, example: { text: example } });
+  expect(lesson.pages[9]).toMatchObject({
+    lexemeId: 1, lemma: 'in the beginning', choices: { length: 3 }, answerIndex: 0, noteKo: expect.any(String),
   });
+  expect(lesson.pages[10]).toEqual({ kind: 'speak', text: example });
 });
 
-test('구간 레슨은 절 전체를 보여주고 구간만 조립한다', async () => {
+test('구간 레슨은 절 전체를 보여주고 구간만 학습한다', async () => {
   const { pages } = await loadLesson(db, new FallbackGenerator(db), 'matt-005-13');
   expect(pages.map((page) => page.kind)).toEqual([
-    'warmup', 'warmup', 'warmup', 'decode', 'cloze', 'translate_ko', 'word_bank', 'example', 'transfer_check',
+    'decode', 'phrases', 'warmup', 'warmup_word', 'warmup', 'translate_ko', 'recall', 'example', 'situation', 'transfer_check',
   ]);
-  expect(pages[3]).toMatchObject({
+  expect(pages[0]).toMatchObject({
     translationId: 'engbsb',
     excerpt: { before: '', after: expect.stringMatching(/^ But if the salt .* by men\.$/), isPartial: true },
   });
-  expect(pages[4]).toMatchObject({ translationId: 'engbsb', isPartial: true });
-  expect(pages[7]).toMatchObject({ idiomMeaning: '선량하고 믿음직한 사람' });
+  expect(pages[1]).toMatchObject({ phrases: ['You are ', 'the salt ', 'of the earth.'] });
+  expect(pages[3]).toMatchObject({
+    lemma: 'earth', koMeaning: '땅, 지구', choices: ['earth', 'ear', 'east', 'heart'], answerIndex: 0, canSkip: true,
+  });
   expect(pages[6]).toMatchObject({
     excerpt: {
       text: 'You are the salt of the earth.',
       tokens: ['You', 'are', 'the', 'salt', 'of', 'the', 'earth'],
       chunks: [{ lemma: 'the salt of the earth', tokenStart: 2, tokenEnd: 6 }],
     },
-    promptKo: '너희는 세상의 소금이다.',
   });
+  expect(pages[7]).toMatchObject({ idiomMeaning: '선량하고 믿음직한 사람' });
+  expect(pages[8]).toMatchObject({ lemma: 'the salt of the earth', choices: { length: 3 }, answerIndex: 0 });
+  expect(pages[9]).toMatchObject({ answerTokens: ['the', 'salt', 'of', 'the', 'earth'] });
 });
 
 test.each([LESSON, 'matt-005-13'])('%s: 개역한글은 오늘의 말씀에만 있다', async (id) => {
@@ -105,8 +112,8 @@ test('소리로 읽을 말이 따로 있으면 그것을 쓴다', async () => {
   raw.exec("UPDATE lexeme SET speech_text = 'the earth' WHERE lemma = 'earth'");
   raw.close();
   const { pages } = await loadLesson(db, new FallbackGenerator(db), LESSON);
-  expect(pages[3]).toMatchObject({ lemma: 'earth', speechText: 'the earth' });
-  expect(pages[0]).toMatchObject({ lemma: 'in the beginning', speechText: 'in the beginning' });
+  expect(pages[5]).toMatchObject({ lemma: 'earth', speechText: 'the earth' });
+  expect(pages[2]).toMatchObject({ lemma: 'in the beginning', speechText: 'in the beginning' });
 });
 
 test('없는 레슨은 실패한다', async () => {
@@ -149,7 +156,7 @@ test('다시 푼 답은 이력에만 남고 학습 상태는 처음 답 그대�
   ]);
 });
 
-test('완료하면 XP, 스트릭, 내일 복습할 단어를 돌려준다', async () => {
+test('완료하면 스트릭과 내일 복습할 단어를 돌려준다', async () => {
   await startLesson(db, LESSON);
   await record([
     { lexemeId: 1, result: 'correct' },
@@ -157,10 +164,10 @@ test('완료하면 XP, 스트릭, 내일 복습할 단어를 돌려준다', asyn
     { lexemeId: 3, result: 'skipped_known' },
   ]);
   const summary = await completeLesson(db, LESSON, 80, DAY1);
-  expect(summary).toMatchObject({ xp: 10, streak: 1 });
+  expect(summary.streak).toBe(1);
   expect(summary.tomorrowWords.map((word) => word.lemma)).toEqual(['in the beginning', 'create']);
   expect(await all('SELECT * FROM daily_activity')).toEqual([
-    { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 10 },
+    { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 0 },
   ]);
 });
 
@@ -207,9 +214,14 @@ test('이전 버전에서 올라와도 프로필과 기록이 남고, 소리 없
 test.each([
   ['알 수 없는 단계', 'quiz', {}, '"quiz"'],
   ['값이 빠짐', 'decode', { verse_id: 'Gen.1.1' }, 'decode.min_listens'],
-  ['정답 번호가 범위 밖', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, choices_ko: ['a'], answer_index: 1 }] }, 'warmup.cards[0]'],
+  ['정답 번호가 범위 밖', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_meaning', choices_ko: ['a'], answer_index: 1 }] }, 'warmup.cards[0]'],
+  ['알 수 없는 카드 유형', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'typing' }] }, '"typing"'],
+  ['영어 보기가 빠짐', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_word', choices_ko: ['a'], answer_index: 0 }] }, 'choices_en'],
   ['한국어 블록이 빠짐', 'assemble', { tasks: [{ mode: 'translate_ko', verse_id: 'Gen.1.1' }] }, 'blocks'],
   ['알 수 없는 문제 유형', 'assemble', { tasks: [{ mode: 'typing' }] }, '"typing"'],
+  ['알 수 없는 써 보기 유형', 'transfer', { target_lexeme_id: 1, tasks: [{ mode: 'typing' }] }, '"typing"'],
+  ['어색한 이유가 빠짐', 'transfer', { target_lexeme_id: 1, tasks: [{ mode: 'usage', choices: ['a'], answer_index: 0 }] }, 'note_ko'],
+  ['떠올릴 구절이 빠짐', 'recall', {}, 'recall.verse_id'],
 ])('잘못된 단계 데이터: %s', (_name, type, payload, message) => {
   expect(() => parseStep(type, JSON.stringify(payload))).toThrow(message);
 });

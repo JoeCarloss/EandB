@@ -1,4 +1,4 @@
-import { findWrongLexemeIds, gradeTokens, type ChunkRange, type ErrorType } from '../grading';
+import { findLexemeIdsAt, gradeTokens, type ChunkRange, type ErrorType, isTokenOf } from '../grading';
 
 // 창세기 1:1
 const VERSE = 'In the beginning God created the heavens and the earth'.split(' ');
@@ -40,7 +40,7 @@ test.each<[string, string, number[], ErrorType, number[]]>([
 ])('오답: %s', (_name, answer, wrongPositions, errorType, lexemeIds) => {
   const result = grade(answer);
   expect(result).toEqual({ isCorrect: false, wrongPositions, errorType });
-  expect(findWrongLexemeIds(result.wrongPositions, CHUNKS)).toEqual(lexemeIds);
+  expect(findLexemeIdsAt(result.wrongPositions, CHUNKS)).toEqual(lexemeIds);
 });
 
 test.each<[string, string, ErrorType]>([
@@ -60,4 +60,9 @@ test.each<[string, string, ErrorType]>([
 
 test('활용형과 다른 단어가 함께 틀리면 wrong_word', () => {
   expect(grade('In the beginning God create the sky and the earth').errorType).toBe('wrong_word');
+});
+
+test('표현 찾기는 표현의 어느 단어를 눌러도 정답이고, 밖이나 다른 표현이면 오답이다', () => {
+  const chunks = [{ lexemeId: 1, tokenStart: 0, tokenEnd: 2 }, { lexemeId: 2, tokenStart: 4, tokenEnd: 4 }];
+  expect([0, 1, 2, 3, 4].map((position) => isTokenOf(1, position, chunks))).toEqual([true, true, true, false, false]);
 });

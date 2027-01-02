@@ -25,14 +25,14 @@ interface Props {
 export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, onError }: Props) {
   const [index, setIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
-  const [xp, setXp] = useState<number | null>(null);
+  const [isDone, setIsDone] = useState(false);
   const cardShownAt = useRef(0);
   const finishing = useRef(false);
   const enqueue = useWriteQueue(onError);
   const requestExit = useExitConfirm({
     title: '복습을 그만할까요?',
     message: '답한 카드는 저장했어요. 남은 카드는 다음에 이어서 해요.',
-    needsConfirm: xp === null,
+    needsConfirm: !isDone,
     onExit,
   });
 
@@ -40,7 +40,7 @@ export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, on
     cardShownAt.current = Date.now();
   }, [index]);
 
-  if (xp !== null) {
+  if (isDone) {
     return (
       <PageFrame
         footer={
@@ -53,7 +53,6 @@ export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, on
         <Text style={styles.title}>복습 완료</Text>
         <View style={styles.result}>
           <Text style={styles.score}>{`${cards.length}장 중 ${correctCount}장 정답`}</Text>
-          <Text style={styles.xp}>{`XP +${xp}`}</Text>
         </View>
       </PageFrame>
     );
@@ -75,7 +74,10 @@ export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, on
     }
     if (finishing.current) return;
     finishing.current = true;
-    enqueue(async () => setXp((await completeReview(db, new Date())).xp));
+    enqueue(async () => {
+      await completeReview(db, new Date());
+      setIsDone(true);
+    });
   };
 
   return (
@@ -100,7 +102,6 @@ export function ReviewSession({ db, cards, silentMode, onStartLesson, onExit, on
 const styles = StyleSheet.create({
   container: { flex: 1 },
   title: { fontSize: 28, fontWeight: '700', color: colors.primary, textAlign: 'center', marginTop: 24 },
-  result: { padding: 20, gap: 6, borderRadius: 10, alignItems: 'center', backgroundColor: colors.surface },
+  result: { padding: 20, borderRadius: 10, alignItems: 'center', backgroundColor: colors.surface },
   score: { fontSize: 20, fontWeight: '700', color: colors.text },
-  xp: { fontSize: 15, color: colors.muted },
 });

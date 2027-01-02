@@ -10,9 +10,9 @@ export function LessonComplete({ summary, onHome }: { summary: LessonSummary; on
   return (
     <PageFrame footer={<Button label="홈으로" onPress={onHome} />}>
       <Text style={styles.title}>레슨 완료</Text>
-      <View style={styles.row}>
-        <Stat label="XP" value={`+${summary.xp}`} />
-        <Stat label="스트릭" value={`${summary.streak}일`} />
+      <View style={styles.stat}>
+        <Text style={styles.text}>스트릭</Text>
+        <Text style={styles.value}>{`${summary.streak}일`}</Text>
       </View>
       <Text style={styles.heading}>내일 복습할 단어</Text>
       {summary.tomorrowWords.length === 0 && <Text style={styles.text}>내일 복습할 단어가 없어요.</Text>}
@@ -26,19 +26,9 @@ export function LessonComplete({ summary, onHome }: { summary: LessonSummary; on
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.text}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: colors.primary, textAlign: 'center', marginTop: 24 },
-  row: { flexDirection: 'row', gap: 12 },
-  stat: { flex: 1, padding: 16, gap: 4, borderRadius: 10, alignItems: 'center', backgroundColor: colors.surface },
+  stat: { padding: 16, gap: 4, borderRadius: 10, alignItems: 'center', backgroundColor: colors.surface },
   value: { fontSize: 24, fontWeight: '700', color: colors.text },
   heading: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 8 },
   word: { padding: 14, gap: 2, borderRadius: 10, borderWidth: 1, borderColor: colors.border },

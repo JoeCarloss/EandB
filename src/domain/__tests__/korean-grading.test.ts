@@ -1,4 +1,4 @@
-import { findWrongLexemeIds, type ErrorType } from '../grading';
+import { findLexemeIdsAt, type ErrorType } from '../grading';
 import { composeTranslation, gradeKorean } from '../korean-grading';
 
 // 창세기 1:1
@@ -30,7 +30,7 @@ test.each<[string, string, number[], ErrorType, number[]]>([
 ])('오답: %s', (_name, answer, wrongPositions, errorType, lexemeIds) => {
   const result = grade(answer);
   expect(result).toEqual({ isCorrect: false, wrongPositions, errorType });
-  expect(findWrongLexemeIds(result.wrongPositions, CHUNKS)).toEqual(lexemeIds);
+  expect(findLexemeIdsAt(result.wrongPositions, CHUNKS)).toEqual(lexemeIds);
 });
 
 test('내가 완성한 번역은 내 어순을 지키고 끝의 문장부호를 붙인다', () => {

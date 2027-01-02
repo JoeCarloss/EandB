@@ -116,7 +116,7 @@ describe('빌드', () => {
     const verse = loadLesson().verses[0]!;
     expect(query("SELECT key, value FROM meta WHERE key <> 'unapproved' ORDER BY key")).toEqual([
       { key: 'kg_version', value: '1' },
-      { key: 'schema_version', value: '2' },
+      { key: 'schema_version', value: '3' },
     ]);
     expect(query("SELECT translation_id, text, tokens_json FROM verse_text WHERE verse_id = 'Gen.1.1'")).toEqual([
       { translation_id: 'engwebp', text: verse.text, tokens_json: JSON.stringify(verse.tokens) },
@@ -132,24 +132,24 @@ describe('빌드', () => {
     ).toEqual(loadLesson().chunks.map(({ lemma, surface }) => ({ lemma, surface })));
     expect(
       query("SELECT type FROM lesson_step WHERE lesson_id = 'gen-001-01' ORDER BY seq").map((row) => row.type),
-    ).toEqual(['warmup', 'decode', 'assemble', 'transfer']);
+    ).toEqual(['decode', 'warmup', 'assemble', 'recall', 'transfer']);
     expect(query('SELECT id, seq FROM path ORDER BY seq')).toEqual([
       { id: 'comfort-courage', seq: 1 },
       { id: 'love-wisdom', seq: 2 },
     ]);
   });
 
-  test('생략한 영어 보기와 오답 블록을 채운다', () => {
+  test('생략한 영어 보기를 채운다', () => {
     const path = join(dir, 'lessons/matt-005-13.json');
     const lesson = read<LessonSource>(path);
-    if (lesson.steps[0]?.type === 'warmup') delete lesson.steps[0].payload.cards[1]!.choices_en;
+    const step = lesson.steps.find((item) => item.type === 'warmup')!;
+    delete step.payload.cards[1]!.choices_en;
     writeFileSync(path, JSON.stringify(lesson));
     build();
-    const [warmup, , assemble] = query(
+    const [, warmup] = query(
       "SELECT payload_json FROM lesson_step WHERE lesson_id = 'matt-005-13' ORDER BY seq",
     ).map((row) => JSON.parse(String(row.payload_json)));
     expect(warmup.cards[1].choices_en).toEqual(['earth', 'create', 'salt', 'in the beginning']);
-    expect(assemble.tasks[2]).toMatchObject({ mode: 'listen_build', distractors: ['sugar', 'sea', 'is'] });
   });
 
   test('소리로 읽을 말을 넣는다', () => {
@@ -201,7 +201,7 @@ describe('빌드', () => {
     const payloads = query("SELECT payload_json FROM lesson_step WHERE lesson_id = 'gen-001-01' ORDER BY seq").map((row) => String(row.payload_json));
     expect(payloads.join()).not.toMatch(/lemma/);
     const [row] = query("SELECT id FROM lexeme WHERE lemma = 'in the beginning'");
-    expect(JSON.parse(payloads[3]!).target_lexeme_id).toBe(row!.id);
+    expect(JSON.parse(payloads[4]!).target_lexeme_id).toBe(row!.id);
   });
 
   test('두 번 빌드해도 ID와 대장이 같다', () => {

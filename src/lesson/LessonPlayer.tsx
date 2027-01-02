@@ -11,31 +11,36 @@ import {
 } from '../db/progress';
 import type { Db } from '../db/types';
 import { lessonScore } from '../domain/score';
-import { advance, flowProgress, markWrong, startFlow } from './lesson-flow';
+import { advance, flowProgress, markWrong, pagesFor, startFlow } from './lesson-flow';
 import { LessonComplete } from './LessonComplete';
 import {
-  ClozePage,
   DecodePage,
   ExamplePage,
+  FindInVersePage,
+  PhrasesPage,
+  RecallPage,
+  SituationPage,
+  SpeakPage,
   TodayVersePage,
   TransferCheckPage,
   TranslatePage,
+  UsagePage,
   WarmupPage,
-  WordBankPage,
+  WarmupWordPage,
 } from './pages';
 import { SessionHeader } from './SessionHeader';
 import type { Lesson, LessonPage } from './types';
 import { useExitConfirm, useWriteQueue } from './use-session';
 
-const STEP_OF: Record<LessonPage['kind'], AnswerRecord['stepType']> = {
+/** 답을 받는 화면이 어느 단계에 속하는지. 여기에 없는 화면은 채점하지 않고 기록도 남기지 않는다. */
+const STEP_OF: Partial<Record<LessonPage['kind'], AnswerRecord['stepType']>> = {
   warmup: 'warmup',
-  decode: 'decode',
+  warmup_word: 'warmup',
+  find_in_verse: 'warmup',
   translate_ko: 'assemble',
-  word_bank: 'assemble',
-  cloze: 'assemble',
-  example: 'transfer',
+  situation: 'transfer',
+  usage: 'transfer',
   transfer_check: 'transfer',
-  today_verse: 'transfer', // 답이 없어 기록되지 않는다
 };
 
 interface Props {
@@ -48,7 +53,7 @@ interface Props {
 
 /** S4 레슨 플레이어. 화면을 한 장씩 넘기고, 답을 받을 때마다 저장한다. 순서는 lesson-flow.ts가 정한다. */
 export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props) {
-  const [flow, setFlow] = useState(() => startFlow(lesson.pages, lesson.todayVerse));
+  const [flow, setFlow] = useState(() => startFlow(pagesFor(lesson.pages, silentMode), lesson.todayVerse));
   // 구절마다 내가 완성한 번역. 레슨을 하는 동안만 보관한다.
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<LessonSummary | null>(null);
@@ -77,12 +82,14 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   const { page, isRetry, done } = flow;
 
   const handleAnswer = (isCorrect: boolean | null, answers: LexemeAnswer[]) => {
+    const stepType = isRetry ? 'retry' : STEP_OF[page.kind];
+    if (!stepType) throw new Error(`${page.kind}는 답을 받는 화면이 아님`);
     if (isCorrect !== null && !isRetry) results.current.push(isCorrect);
     if (isCorrect === false) setFlow(markWrong(flow));
     const now = new Date();
     const responseMs = now.getTime() - pageShownAt.current;
     enqueue(() =>
-      recordLessonAnswers(db, { lessonId: lesson.id, stepType: isRetry ? 'retry' : STEP_OF[page.kind], responseMs, answers }, now),
+      recordLessonAnswers(db, { lessonId: lesson.id, stepType, responseMs, answers }, now),
     );
   };
   const handleNext = () => {
@@ -104,20 +111,30 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
     switch (page.kind) {
       case 'warmup':
         return <WarmupPage key={done} page={page} silentMode={silentMode} {...actions} />;
+      case 'warmup_word':
+        return <WarmupWordPage key={done} page={page} silentMode={silentMode} {...actions} />;
+      case 'find_in_verse':
+        return <FindInVersePage key={done} page={page} {...actions} />;
       case 'decode':
         return <DecodePage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
+      case 'phrases':
+        return <PhrasesPage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
       case 'translate_ko': {
         const keep = (translation: string) => setTranslations({ ...translations, [page.verseId]: translation });
         return <TranslatePage key={done} page={page} onTranslated={keep} {...actions} />;
       }
-      case 'word_bank':
-        return <WordBankPage key={done} page={page} myTranslation={translations[page.verseId]} {...actions} />;
-      case 'cloze':
-        return <ClozePage key={done} page={page} {...actions} />;
+      case 'recall':
+        return <RecallPage key={done} page={page} myTranslation={translations[page.verseId]} onNext={handleNext} />;
       case 'example':
         return <ExamplePage key={done} page={page} onNext={handleNext} />;
       case 'transfer_check':
         return <TransferCheckPage key={done} page={page} {...actions} />;
+      case 'situation':
+        return <SituationPage key={done} page={page} {...actions} />;
+      case 'usage':
+        return <UsagePage key={done} page={page} {...actions} />;
+      case 'speak':
+        return <SpeakPage key={done} page={page} onNext={handleNext} />;
       case 'today_verse':
         return <TodayVersePage key={done} page={page} translations={translations} onNext={handleNext} />;
     }

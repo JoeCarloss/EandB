@@ -1,7 +1,7 @@
 import type { Db } from '../db/types';
 import type { ExampleGenerator } from '../slm/example-generator';
 import { parseStep, type Step } from './parse-step';
-import { cutExcerpt } from './segment-verse';
+import { cutExcerpt, cutPhrases } from './segment-verse';
 import type { Lesson, LessonChunk, LessonPage, LessonVerse, Register, TodayVerse } from './types';
 
 interface VerseRow {
@@ -112,76 +112,72 @@ export async function loadLesson(
     if (!row) throw new Error(`표현 ${lexemeId}이 없음`);
     return row;
   };
-  // 빈칸 문제에는 구절이 적혀 있지 않다. 구절이 하나인 레슨에서만 출처를 알 수 있다.
-  const clozeVerse = verses.size === 1 ? [...verses.values()][0]! : null;
+  const versePart = (id: string) => {
+    const verse = verseOf(id);
+    return { verseId: id, translationId: verse.translationId, excerpt: cutExcerpt(verse) };
+  };
+  /** 구간에 이 표현이 나오는 구절. 빌드가 있는지 검사한다. */
+  const findVerse = (lexemeId: number) => {
+    const found = [...verses.keys()].map(versePart).find(({ excerpt }) => excerpt.chunks.some((c) => c.lexemeId === lexemeId));
+    if (!found) throw new Error(`표현 ${lexemeId}이 구간에 없음`);
+    return found;
+  };
 
   const toPages = async (step: Step): Promise<LessonPage[]> => {
     switch (step.type) {
+      case 'decode': {
+        const part = versePart(step.verseId);
+        const pages: LessonPage[] = [{ kind: 'decode', ...part, minListens: step.minListens }];
+        if (step.phrases.length > 0) {
+          pages.push({ kind: 'phrases', ...part, phrases: cutPhrases(verseOf(step.verseId), step.phrases) });
+        }
+        return pages;
+      }
       case 'warmup':
         return Promise.all(
-          step.cards.map(async (card) => {
-            const { lemma, speechText, register } = await wordOf(card.lexemeId);
-            return { kind: 'warmup' as const, ...card, lemma, speechText, register, canSkip: step.canSkip };
+          step.cards.map(async ({ lexemeId, mode, choices, wordChoices, answerIndex }): Promise<LessonPage> => {
+            const { koMeaning, ...word } = await wordOf(lexemeId);
+            const common = { lexemeId, ...word, canSkip: step.canSkip };
+            switch (mode) {
+              case 'audio_to_meaning':
+                return { kind: 'warmup', ...common, choices, answerIndex };
+              case 'audio_to_word':
+                return { kind: 'warmup_word', ...common, koMeaning, choices: wordChoices, answerIndex };
+              case 'find_in_verse':
+                return { kind: 'find_in_verse', ...common, koMeaning, ...findVerse(lexemeId) };
+            }
           }),
         );
-      case 'decode': {
-        const verse = verseOf(step.verseId);
-        return [
-          {
-            kind: 'decode',
-            verseId: verse.id,
-            translationId: verse.translationId,
-            excerpt: cutExcerpt(verse),
-            minListens: step.minListens,
-          },
-        ];
-      }
       case 'assemble':
-        return step.tasks.map((task): LessonPage => {
-          if (task.mode === 'translate_ko') {
-            const verse = verseOf(task.verseId);
-            const { mode: kind, ...rest } = task;
-            return {
-              kind,
-              ...rest,
-              translationId: verse.translationId,
-              excerpt: cutExcerpt(verse),
-              excerptKo: verse.excerptKo,
-            };
-          }
-          if (task.mode === 'word_bank') {
-            const verse = verseOf(task.verseId);
-            return {
-              kind: 'word_bank',
-              verseId: verse.id,
-              excerpt: cutExcerpt(verse),
-              promptKo: verse.excerptKo,
-              distractors: task.distractors,
-            };
-          }
-          const { lexemeId, text, choices, answerIndex } = task;
-          return {
-            kind: 'cloze',
-            translationId: clozeVerse?.translationId ?? null,
-            isPartial: clozeVerse !== null && cutExcerpt(clozeVerse).isPartial,
-            lexemeId,
-            text,
-            choices,
-            answerIndex,
-          };
-        });
+        return step.tasks.map((task) => ({
+          kind: 'translate_ko',
+          ...task,
+          ...versePart(task.verseId),
+          excerptKo: verseOf(task.verseId).excerptKo,
+        }));
+      case 'recall':
+        return [{ kind: 'recall', ...versePart(step.verseId), excerptKo: verseOf(step.verseId).excerptKo }];
       case 'transfer': {
-        const { lexemeId, isIdiom, text, answerTokens } = step;
+        const { lexemeId, isIdiom, tasks } = step;
         const { lemma, koMeaning } = await wordOf(lexemeId);
-        return [
-          {
-            kind: 'example',
-            lemma,
-            idiomMeaning: isIdiom ? koMeaning : null,
-            example: await examples.generate({ lexemeId }),
-          },
-          { kind: 'transfer_check', lexemeId, text, answerTokens },
-        ];
+        const example = await examples.generate({ lexemeId });
+        const activities = tasks.map((task): LessonPage => {
+          switch (task.mode) {
+            case 'situation': {
+              const { mode: kind, ...rest } = task;
+              return { kind, lexemeId, lemma, ...rest };
+            }
+            case 'usage': {
+              const { mode: kind, ...rest } = task;
+              return { kind, lexemeId, lemma, ...rest };
+            }
+            case 'cloze':
+              return { kind: 'transfer_check', lexemeId, text: task.text, answerTokens: task.answerTokens };
+            case 'speak':
+              return { kind: 'speak', text: example.text };
+          }
+        });
+        return [{ kind: 'example', lemma, idiomMeaning: isIdiom ? koMeaning : null, example }, ...activities];
       }
     }
   };

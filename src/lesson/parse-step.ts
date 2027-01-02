@@ -5,31 +5,36 @@ import type { KoreanChunk } from './types';
  * 불러올 때 확인한다.
  */
 export type Step =
+  /** phrases: 끊어 읽을 덩어리. 절 전체 기준이고 끝을 포함한다. 없으면 빈 배열 */
+  | { type: 'decode'; verseId: string; minListens: number; phrases: { tokenStart: number; tokenEnd: number }[] }
   | { type: 'warmup'; canSkip: boolean; cards: WarmupCard[] }
-  | { type: 'decode'; verseId: string; minListens: number }
-  | { type: 'assemble'; tasks: AssembleTask[] }
-  | { type: 'transfer'; lexemeId: number; isIdiom: boolean; text: string; answerTokens: string[] };
+  | { type: 'assemble'; tasks: TranslateTask[] }
+  | { type: 'recall'; verseId: string }
+  | { type: 'transfer'; lexemeId: number; isIdiom: boolean; tasks: TransferTask[] };
 
 interface WarmupCard {
   lexemeId: number;
+  mode: 'audio_to_meaning' | 'audio_to_word' | 'find_in_verse';
+  /** 한국어 뜻 보기. 복습은 늘 이것을 쓴다. */
   choices: string[];
+  /** 듣고 단어 고르기의 영어 보기. 다른 유형이면 빈 배열. 정답 번호는 뜻 보기와 같다. */
+  wordChoices: string[];
   answerIndex: number;
 }
 
-type AssembleTask =
-  | {
-      mode: 'translate_ko';
-      verseId: string;
-      blocks: string[];
-      distractors: string[];
-      acceptedOrders: number[][];
-      koChunks: KoreanChunk[];
-    }
-  | { mode: 'word_bank'; verseId: string; distractors: string[] }
-  | { mode: 'cloze'; lexemeId: number; text: string; choices: string[]; answerIndex: number };
+interface TranslateTask {
+  verseId: string;
+  blocks: string[];
+  distractors: string[];
+  acceptedOrders: number[][];
+  koChunks: KoreanChunk[];
+}
 
-/** 콘텐츠에는 있지만 아직 화면이 없는 문제. M5c-2에서 화면을 만들 때까지 건너뛴다. */
-const UPCOMING_TASKS = ['listen_build'];
+type TransferTask =
+  | { mode: 'situation'; choices: string[]; answerIndex: number }
+  | { mode: 'usage'; choices: string[]; answerIndex: number; noteKo: string }
+  | { mode: 'cloze'; text: string; answerTokens: string[] }
+  | { mode: 'speak' };
 
 /** 기대한 형식이 아니면 어느 항목이 문제인지 알려주는 읽기 도구 */
 class Reader {
@@ -57,7 +62,6 @@ class Reader {
   orders = (key: string) =>
     this.read<number[][]>(key, (v) => Array.isArray(v) && v.every((row) => Array.isArray(row) && row.every(Number.isInteger)));
   has = (key: string) => this.value[key] !== undefined;
-  object = (key: string) => new Reader(this.value[key], `${this.path}.${key}`);
   objects = (key: string) =>
     this.read<unknown[]>(key, Array.isArray).map((item, i) => new Reader(item, `${this.path}.${key}[${i}]`));
 
@@ -70,72 +74,79 @@ class Reader {
   }
 }
 
+function parseCard(card: Reader): WarmupCard {
+  const mode = card.string('mode');
+  if (mode !== 'audio_to_meaning' && mode !== 'audio_to_word' && mode !== 'find_in_verse') {
+    throw new Error(`warmup: 알 수 없는 카드 유형 "${mode}"`);
+  }
+  return {
+    lexemeId: card.integer('lexeme_id'),
+    mode,
+    ...card.choices('choices_ko'),
+    wordChoices: mode === 'audio_to_word' ? card.choices('choices_en').choices : [],
+  };
+}
+
+function parseTranslateTask(task: Reader): TranslateTask {
+  const mode = task.string('mode');
+  if (mode !== 'translate_ko') throw new Error(`assemble: 알 수 없는 문제 유형 "${mode}"`);
+  return {
+    verseId: task.string('verse_id'),
+    blocks: task.strings('blocks'),
+    distractors: task.strings('distractors'),
+    acceptedOrders: task.has('accepted_orders') ? task.orders('accepted_orders') : [],
+    koChunks: task.objects('ko_chunks').map((chunk) => ({
+      lexemeId: chunk.integer('lexeme_id'),
+      tokenStart: chunk.integer('block_start'),
+      tokenEnd: chunk.integer('block_end'),
+    })),
+  };
+}
+
+function parseTransferTask(task: Reader): TransferTask {
+  const mode = task.string('mode');
+  switch (mode) {
+    case 'situation':
+      return { mode, ...task.choices('choices_ko') };
+    case 'usage':
+      return { mode, ...task.choices('choices'), noteKo: task.string('note_ko') };
+    case 'cloze':
+      return { mode, text: task.string('text_with_blank'), answerTokens: task.strings('answer_tokens') };
+    case 'speak':
+      return { mode };
+    default:
+      throw new Error(`transfer: 알 수 없는 문제 유형 "${mode}"`);
+  }
+}
+
 export function parseStep(type: string, payloadJson: string): Step {
   const payload = new Reader(JSON.parse(payloadJson), type);
   switch (type) {
-    case 'warmup':
-      return {
-        type,
-        canSkip: payload.boolean('allow_skip_known'),
-        cards: payload.objects('cards').map((card) => ({
-          lexemeId: card.integer('lexeme_id'),
-          ...card.choices('choices_ko'),
-        })),
-      };
     case 'decode':
       return {
         type,
         verseId: payload.string('verse_id'),
         minListens: payload.integer('min_listens'),
+        phrases: payload.has('phrases')
+          ? payload.objects('phrases').map((phrase) => ({
+              tokenStart: phrase.integer('token_start'),
+              tokenEnd: phrase.integer('token_end'),
+            }))
+          : [],
       };
+    case 'warmup':
+      return { type, canSkip: payload.boolean('allow_skip_known'), cards: payload.objects('cards').map(parseCard) };
     case 'assemble':
-      return {
-        type,
-        tasks: payload.objects('tasks').flatMap((task): AssembleTask[] => {
-          const mode = task.string('mode');
-          if (UPCOMING_TASKS.includes(mode)) return [];
-          if (mode === 'translate_ko') {
-            return [
-              {
-                mode,
-                verseId: task.string('verse_id'),
-                blocks: task.strings('blocks'),
-                distractors: task.strings('distractors'),
-                acceptedOrders: task.has('accepted_orders') ? task.orders('accepted_orders') : [],
-                koChunks: task.objects('ko_chunks').map((chunk) => ({
-                  lexemeId: chunk.integer('lexeme_id'),
-                  tokenStart: chunk.integer('block_start'),
-                  tokenEnd: chunk.integer('block_end'),
-                })),
-              },
-            ];
-          }
-          if (mode === 'word_bank') {
-            return [{ mode, verseId: task.string('verse_id'), distractors: task.strings('distractors') }];
-          }
-          if (mode === 'cloze') {
-            return [
-              {
-                mode,
-                lexemeId: task.integer('target_lexeme_id'),
-                text: task.string('text_with_blank'),
-                ...task.choices('choices'),
-              },
-            ];
-          }
-          throw new Error(`assemble: 알 수 없는 문제 유형 "${mode}"`);
-        }),
-      };
-    case 'transfer': {
-      const check = payload.object('check');
+      return { type, tasks: payload.objects('tasks').map(parseTranslateTask) };
+    case 'recall':
+      return { type, verseId: payload.string('verse_id') };
+    case 'transfer':
       return {
         type,
         lexemeId: payload.integer('target_lexeme_id'),
         isIdiom: payload.has('idiom') && payload.boolean('idiom'),
-        text: check.string('text_with_blank'),
-        answerTokens: check.strings('answer_tokens'),
+        tasks: payload.objects('tasks').map(parseTransferTask),
       };
-    }
     default:
       throw new Error(`알 수 없는 단계 "${type}"`);
   }

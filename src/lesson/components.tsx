@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import type { ErrorType } from '../domain/grading';
 import { Button } from '../ui/Button';
 import { colors } from '../ui/theme';
+import type { WordPiece } from './segment-verse';
 import type { LessonExcerpt } from './types';
 import { translationName } from './verse-reference';
 
@@ -75,6 +76,45 @@ export function Choice({
     >
       <Text style={[styles.choiceLabel, state !== 'idle' && styles.bold]}>{mark + label}</Text>
     </Pressable>
+  );
+}
+
+export type WordState = 'idle' | 'hidden' | 'correct' | 'wrong';
+
+/** 구절을 단어마다 누를 수 있게 늘어놓는다. 가린 단어는 밑줄로 보여주고 문장부호는 그대로 둔다. */
+export function VerseWords({
+  words,
+  stateOf,
+  onPress,
+}: {
+  words: WordPiece[];
+  stateOf: (position: number) => WordState;
+  /** 누를 수 없는 단어이면 null */
+  onPress: (position: number) => (() => void) | null;
+}) {
+  return (
+    <View style={styles.words}>
+      {words.map(({ before, word, after }, position) => {
+        const state = stateOf(position);
+        const isHidden = state === 'hidden';
+        const press = onPress(position);
+        const mark = state === 'correct' ? '✓' : state === 'wrong' ? '✕' : '';
+        return (
+          <Pressable
+            key={position}
+            accessibilityRole={press ? 'button' : 'text'}
+            accessibilityLabel={isHidden ? `가린 단어 ${position + 1}` : mark + word}
+            disabled={!press}
+            onPress={press ?? undefined}
+            style={[styles.word, state === 'correct' && styles.correct, state === 'wrong' && styles.wrong]}
+          >
+            <Text style={[styles.verse, isHidden && styles.hidden]}>
+              {mark + before + (isHidden ? '_'.repeat(Math.max(3, word.length)) : word) + after.trimEnd()}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -176,6 +216,9 @@ const styles = StyleSheet.create({
   correct: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.surface },
   wrong: { borderColor: colors.error, borderWidth: 2 },
   choiceLabel: { fontSize: 16, color: colors.text, textAlign: 'center' },
+  words: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  word: { minHeight: 44, minWidth: 32, paddingHorizontal: 5, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
+  hidden: { color: colors.highlight },
   bold: { fontWeight: '700' },
   feedback: { fontSize: 15, lineHeight: 22, color: colors.error },
   feedbackCorrect: { color: colors.accent, fontWeight: '700' },

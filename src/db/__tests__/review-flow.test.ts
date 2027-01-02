@@ -73,13 +73,13 @@ test('학습 기록이 없는 표현의 복습은 저장하지 않는다', async
 test('복습만 마쳐도 스트릭이 이어지고, 하루를 거르면 0이 된다', async () => {
   const streak = async (now: Date) => (await loadHome(db, now)).streak;
   await completeLesson(db, LESSON, 100, day(10));
-  expect(await completeReview(db, day(11))).toEqual({ xp: 5 });
+  await completeReview(db, day(11));
   expect(await streak(day(11))).toBe(2);
   expect(await streak(day(12))).toBe(2);
   expect(await streak(day(13))).toBe(0);
   expect(await db.getAllAsync('SELECT * FROM daily_activity ORDER BY local_date', [])).toEqual([
-    { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 10 },
-    { local_date: '2027-01-11', lessons_done: 0, reviews_done: 1, xp: 5 },
+    { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 0 },
+    { local_date: '2027-01-11', lessons_done: 0, reviews_done: 1, xp: 0 },
   ]);
 });
 

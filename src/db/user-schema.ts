@@ -47,7 +47,7 @@ CREATE TABLE daily_activity (
   local_date    TEXT PRIMARY KEY,
   lessons_done  INTEGER NOT NULL DEFAULT 0,
   reviews_done  INTEGER NOT NULL DEFAULT 0,
-  xp            INTEGER NOT NULL DEFAULT 0
+  xp            INTEGER NOT NULL DEFAULT 0  -- 쓰지 않음(Q-55). 전에 쌓인 값이 있어 칸은 남긴다
 );
 
 CREATE TABLE installed_asset (

@@ -59,15 +59,48 @@ export interface TodayVerse {
   koNote: string | null;
 }
 
-/** 화면 한 장. 4단계를 순서대로 펼친 것이다. today_verse는 앱이 마지막에 붙인다. */
+/** 배울 표현 하나 */
+interface Word {
+  lexemeId: number;
+  lemma: string;
+  speechText: string;
+  register: Register;
+}
+
+/** 보기에서 하나를 고르는 문제. 순서는 화면에서 섞는다. */
+interface Choices {
+  choices: string[];
+  answerIndex: number;
+}
+
+/** 구절을 보여주는 화면 */
+interface VersePart {
+  verseId: string;
+  translationId: string;
+  excerpt: LessonExcerpt;
+}
+
+/** 화면 한 장. 다섯 단계를 순서대로 펼친 것이다. today_verse는 앱이 마지막에 붙인다. */
 export type LessonPage =
-  | { kind: 'warmup'; lexemeId: number; lemma: string; speechText: string; register: Register; choices: string[]; answerIndex: number; canSkip: boolean }
-  | { kind: 'decode'; verseId: string; translationId: string; excerpt: LessonExcerpt; minListens: number }
-  | { kind: 'translate_ko'; verseId: string; translationId: string; excerpt: LessonExcerpt; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] }
-  | { kind: 'word_bank'; verseId: string; excerpt: LessonExcerpt; promptKo: string; distractors: string[] }
-  | { kind: 'cloze'; translationId: string | null; isPartial: boolean; lexemeId: number; text: string; choices: string[]; answerIndex: number }
+  // 만나기
+  | ({ kind: 'decode'; minListens: number } & VersePart)
+  /** 이으면 구간의 원문과 같다. */
+  | ({ kind: 'phrases'; phrases: string[] } & VersePart)
+  // 알아가기
+  | ({ kind: 'warmup'; canSkip: boolean } & Word & Choices)
+  | ({ kind: 'warmup_word'; koMeaning: string; canSkip: boolean } & Word & Choices)
+  | ({ kind: 'find_in_verse'; koMeaning: string; canSkip: boolean } & Word & VersePart)
+  // 옮기기
+  | ({ kind: 'translate_ko'; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] } & VersePart)
+  // 새기기
+  | ({ kind: 'recall'; excerptKo: string } & VersePart)
+  // 써 보기
   | { kind: 'example'; lemma: string; idiomMeaning: string | null; example: Example }
+  | ({ kind: 'situation'; lexemeId: number; lemma: string } & Choices)
+  | ({ kind: 'usage'; lexemeId: number; lemma: string; noteKo: string } & Choices)
   | { kind: 'transfer_check'; lexemeId: number; text: string; answerTokens: string[] }
+  | { kind: 'speak'; text: string }
+  // 마무리
   | { kind: 'today_verse'; verses: TodayVerse[] };
 
 export interface Lesson {

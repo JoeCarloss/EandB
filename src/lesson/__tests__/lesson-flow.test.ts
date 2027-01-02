@@ -1,4 +1,4 @@
-import { advance, flowProgress, markWrong, startFlow, type LessonFlow } from '../lesson-flow';
+import { advance, flowProgress, markWrong, pagesFor, startFlow, type LessonFlow } from '../lesson-flow';
 import type { LessonPage } from '../types';
 
 const warmup = (lexemeId: number): LessonPage => ({
@@ -29,7 +29,7 @@ test('모두 맞히면 다시 풀기 없이 오늘의 말씀으로 끝난다', (
   expect(play(() => false).seen).toEqual(['1', '2', '3', '말씀']);
 });
 
-test('틀린 문제는 네 단계가 끝난 뒤 맞힐 때까지 다시 나온다', () => {
+test('틀린 문제는 다섯 단계가 끝난 뒤 맞힐 때까지 다시 나온다', () => {
   const { seen } = play((name, attempt) => (name === '1' && attempt < 3) || (name === '3' && attempt < 2));
   expect(seen).toEqual(['1', '2', '3', '다시 1', '다시 3', '다시 1', '말씀']);
 });
@@ -43,6 +43,12 @@ test('진행 바는 틀려도 뒤로 가지 않고 마지막에 가득 찬다', 
 test('다시 풀 때는 "이미 알아요"로 넘길 수 없다', () => {
   const retry = advance(markWrong(startFlow([warmup(1)], finale)))!;
   expect(retry).toMatchObject({ isRetry: true, page: { canSkip: false } });
+});
+
+test('"소리 없이 학습"이면 소리 내어 말하기를 내지 않는다', () => {
+  const speak: LessonPage = { kind: 'speak', text: 'a' };
+  expect(pagesFor([warmup(1), speak], true)).toEqual([warmup(1)]);
+  expect(pagesFor([warmup(1), speak], false)).toEqual([warmup(1), speak]);
 });
 
 test('같은 상태에서 두 번 넘겨도 한 화면만 넘어간다', () => {

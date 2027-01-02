@@ -41,24 +41,27 @@
     }
   ],
   "steps": [
-    { "type": "warmup", "payload": { "allow_skip_known": true, "match": true, "cards": [
+    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1, "phrases": [
+      { "token_start": 0, "token_end": 1 }, { "token_start": 2, "token_end": 3 }, { "token_start": 4, "token_end": 6 }
+    ] } },
+    { "type": "warmup", "payload": { "allow_skip_known": true, "cards": [
       { "lemma": "salt", "mode": "audio_to_meaning", "choices_ko": ["소금", "설탕", "모래", "물"], "answer_index": 0 },
       { "lemma": "earth", "mode": "audio_to_word", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "choices_en": ["earth", "ear", "east", "heart"], "answer_index": 0 },
       { "lemma": "the salt of the earth", "mode": "audio_to_meaning", "choices_ko": ["선량하고 믿음직한 사람", "부유하고 유명한 사람", "게으르고 무책임한 사람", "엄격하고 차가운 사람"], "answer_index": 0 }
     ] } },
-    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1 } },
     { "type": "assemble", "payload": { "tasks": [
-      { "mode": "cloze", "text_with_blank": "You are the ____ of the earth.", "target_lemma": "salt", "choices": ["salt", "salty", "salted", "saltier"], "answer_index": 0 },
       { "mode": "translate_ko", "verse_id": "Matt.5.13",
         "blocks": ["너희는", "세상의", "소금이다"], "distractors": ["바다의", "설탕이다"],
-        "ko_chunks": [{ "lemma": "the salt of the earth", "block_start": 1, "block_end": 2 }] },
-      { "mode": "listen_build", "verse_id": "Matt.5.13" },
-      { "mode": "word_bank", "verse_id": "Matt.5.13", "distractors": ["sugar", "sea", "is"] }
+        "ko_chunks": [{ "lemma": "the salt of the earth", "block_start": 1, "block_end": 2 }] }
     ] } },
-    { "type": "transfer", "payload": { "target_lemma": "the salt of the earth", "idiom": true, "check": {
-      "mode": "cloze",
-      "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
-      "answer_tokens": ["the", "salt", "of", "the", "earth"]
-    } } }
+    { "type": "recall", "payload": { "verse_id": "Matt.5.13" } },
+    { "type": "transfer", "payload": { "target_lemma": "the salt of the earth", "idiom": true, "tasks": [
+      { "mode": "situation",
+        "choices_ko": ["늘 이웃을 돕는 분을 소개할 때", "음식이 싱겁다고 말할 때", "바닷가의 경치를 설명할 때"],
+        "answer_index": 0 },
+      { "mode": "cloze",
+        "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
+        "answer_tokens": ["the", "salt", "of", "the", "earth"] }
+    ] } }
   ]
 }

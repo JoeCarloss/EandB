@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { validateApproval } from '../approval.ts';
 import { buildGraph, pickWrongWords } from '../lexeme-graph.ts';
 import { approve, sourceTextsFrom } from '../test-support/content-fixtures.ts';
-import type { AssembleTask, LessonSource, Step } from '../types.ts';
+import type { LessonSource, Step, TransferTask } from '../types.ts';
 import { tokenize, validateLessons, type Reference } from '../validate.ts';
 
 const CONTENT = join(__dirname, '../../../content');
@@ -22,8 +22,10 @@ type PayloadOf<T extends Step['type']> = Extract<Step, { type: T }>['payload'];
 const payload = <T extends Step['type']>(lesson: LessonSource, type: T) =>
   lesson.steps.find((step) => step.type === type)!.payload as PayloadOf<T>;
 const cards = (lesson: LessonSource) => payload(lesson, 'warmup').cards;
-const task = <M extends AssembleTask['mode']>(lesson: LessonSource, mode: M) =>
-  payload(lesson, 'assemble').tasks.find((item) => item.mode === mode) as Extract<AssembleTask, { mode: M }>;
+const translation = (lesson: LessonSource) => payload(lesson, 'assemble').tasks[0]!;
+const phrases = (lesson: LessonSource) => payload(lesson, 'decode').phrases!;
+const transfer = <M extends TransferTask['mode']>(lesson: LessonSource, mode: M) =>
+  payload(lesson, 'transfer').tasks.find((item) => item.mode === mode) as Extract<TransferTask, { mode: M }>;
 const addSynonym = (lesson: LessonSource, from: string, lemma: string, meaning: string) => {
   lesson.lexemes.push({ lemma, kind: 'word', ko_meaning: meaning });
   lesson.relations.push({ from, to: lemma, type: 'synonym' });
@@ -51,7 +53,6 @@ test.each<[string, Break, RegExp]>([
   ['transfer 표현이 성경 전용', (l) => { l.lexemes[0]!.register = 'biblical'; }, /성경 전용/],
   ['transfer 표현에 예문이 없음', (l) => { l.usage_examples = []; }, /예문이 없음/],
   ['warmup 카드의 lemma가 없음', (l) => { cards(l)[0]!.lemma = 'x'; }, /lemma "x"/],
-  ['빈칸 문제의 target_lemma가 없음', (l) => { task(l, 'cloze').target_lemma = 'y'; }, /lemma "y"/],
   ['warmup 카드가 1개', (l) => { cards(l).splice(1); }, /카드가 1개/],
   ['warmup 카드가 6개', (l) => { cards(l).push(...cards(l).slice(0, 2)); }, /카드가 6개/],
   ['핵심 표현에 warmup 카드가 없음', (l) => { cards(l).splice(3); }, /"earth"에 복습에 쓸 warmup 카드가 없음/],
@@ -77,50 +78,61 @@ test.each<[string, Break, RegExp]>([
   ['단계의 순서가 바뀜', (l) => { l.steps.reverse(); }, /순서로 한 번씩/],
   ['단계가 두 번 나옴', (l) => { l.steps.push(l.steps[3]!); }, /순서로 한 번씩/],
   ['오답 보기가 2개', (l) => { cards(l)[0]!.choices_ko.pop(); }, /카드 "in the beginning": 오답 보기가 2개/],
-  ['빈칸 문제의 오답 보기가 2개', (l) => { task(l, 'cloze').choices.pop(); }, /빈칸 문제: 오답 보기가 2개/],
   ['보기가 겹침', (l) => { cards(l)[0]!.choices_ko[2] = '결국, 마침내'; }, /보기가 겹침/],
   ['정답이 뜻과 다름', (l) => { cards(l)[2]!.choices_ko[0] = '천국'; }, /정답 "천국"가 뜻 "하늘"과 다름/],
   ['정답이 0번이 아님', (l) => { cards(l)[0]!.answer_index = 1; }, /정답은 0번/],
   ['보기에 꼬리표가 있음', (l) => { cards(l)[2]!.choices_ko[1] = '바다 (일상)'; }, /보기 "바다 \(일상\)"에 꼬리표/],
   ['오답이 정답의 뜻 일부와 같음', (l) => { cards(l)[3]!.choices_ko[1] = '지구, 별'; }, /오답 "지구, 별"가 정답과 뜻이 같음/],
   ['오답이 동의어의 뜻과 같음', (l) => { addSynonym(l, 'create', 'make', '만들다'); cards(l)[1]!.choices_ko[1] = '만들다'; }, /오답 "만들다"가 정답과 뜻이 같음/],
-  ['빈칸 보기에 동의어가 있음', (l) => { addSynonym(l, 'create', 'make', '만들다'); task(l, 'cloze').choices[1] = 'make'; }, /빈칸 문제: 보기 "make"/],
   ['알 수 없는 카드 유형', (l) => { (cards(l)[0] as { mode: string }).mode = 'typing'; }, /알 수 없는 유형 "typing"/],
-  ['알 수 없는 문제 유형', (l) => { (task(l, 'cloze') as { mode: string }).mode = 'typing'; }, /알 수 없는 문제 유형 "typing"/],
-  // 영어 블록
-  ['오답 블록이 동의어', (l) => { task(l, 'word_bank').distractors.push('sky'); }, /오답 블록 "sky"/],
-  ['영어로 완성하기가 없음', (l) => { payload(l, 'assemble').tasks.pop(); }, /영어로 완성하기가 0개/],
+  ['없앤 문제 유형', (l) => { (translation(l) as { mode: string }).mode = 'word_bank'; }, /assemble: 쓸 수 없는 문제 유형 "word_bank"/],
+  ['짝 맞추기', (l) => { Object.assign(payload(l, 'warmup'), { match: true }); }, /짝 맞추기\(match\)는 쓰지 않음/],
+  // 끊어 읽기
+  ['덩어리 사이가 빔', (l) => { phrases(l)[1]!.token_start = 4; }, /덩어리 4~4가 앞과 이어지지 않음/],
+  ['덩어리가 겹침', (l) => { phrases(l)[1]!.token_start = 2; }, /덩어리 2~4가 앞과 이어지지 않음/],
+  ['덩어리가 구간의 끝에 못 미침', (l) => { phrases(l).pop(); }, /구간의 끝 9에 맞지 않음/],
+  ['덩어리가 하나', (l) => { phrases(l).splice(0, 3, { token_start: 0, token_end: 9 }); }, /덩어리가 2개 이상/],
+  // 표현 찾기
+  ['찾을 표현이 구간에 없음', (l) => { l.chunks.splice(1, 1); }, /카드 "create": 구간 안에 찾을 청크가 없음/],
+  ['찾을 표현과 뜻이 같은 표현이 구간에 있음', (l) => { l.relations.push({ from: 'create', to: 'earth', type: 'synonym' }); }, /뜻이 같은 "earth"가 있어 정답이 둘임/],
+  // 써 보기
+  ['문장의 오답이 1개', (l) => { transfer(l, 'usage').choices.pop(); }, /문장 고르기: 오답 보기가 1개/],
+  ['문장의 정답이 0번이 아님', (l) => { transfer(l, 'usage').answer_index = 2; }, /문장 고르기: 정답은 0번/],
+  ['문장이 어색한 이유가 없음', (l) => { transfer(l, 'usage').note_ko = ' '; }, /어색한 이유\(note_ko\)가 없음/],
+  ['활동이 없음', (l) => { payload(l, 'transfer').tasks = []; }, /transfer 활동이 0개/],
+  ['활동이 3개', (l) => { payload(l, 'transfer').tasks.push({ mode: 'speak' }); }, /transfer 활동이 3개/],
+  ['말하기만 있음', (l) => { payload(l, 'transfer').tasks.shift(); }, /채점하는 문제가 없음/],
+  ['같은 활동이 두 번 나옴', (l) => { payload(l, 'transfer').tasks[1] = transfer(l, 'usage'); }, /같은 활동이 두 번/],
+  ['없는 활동', (l) => { (transfer(l, 'speak') as { mode: string }).mode = 'typing'; }, /transfer: 쓸 수 없는 문제 유형 "typing"/],
   // 한국어로 번역하기
-  ['한국어로 번역하기가 없음', (l) => { payload(l, 'assemble').tasks.splice(1, 1); }, /한국어로 번역하기가 0개/],
-  ['번역이 영어로 완성하기보다 뒤', (l) => { payload(l, 'assemble').tasks.reverse(); }, /뒤에 있음/],
-  ['블록을 이으면 해석과 다름', (l) => { task(l, 'translate_ko').blocks[4] = '만드셨다'; }, /구간 해석 .*와 다름/],
-  ['한국어 오답 블록이 없음', (l) => { task(l, 'translate_ko').distractors = []; }, /한국어 오답 블록이 없음/],
-  ['한국어 오답 블록이 정답과 같음', (l) => { task(l, 'translate_ko').distractors.push('땅을.'); }, /오답 블록 "땅을."가 정답 블록과 같음/],
-  ['다른 어순에 블록이 빠짐', (l) => { task(l, 'translate_ko').accepted_orders = [[1, 0, 2, 3]]; }, /accepted_orders \[1,0,2,3\]/],
-  ['다른 어순에 블록이 두 번 나옴', (l) => { task(l, 'translate_ko').accepted_orders = [[0, 0, 2, 3, 4]]; }, /accepted_orders/],
-  ['ko_chunks의 범위가 잘못됨', (l) => { task(l, 'translate_ko').ko_chunks[0]!.block_end = 5; }, /블록 범위 0~5/],
-  ['ko_chunks가 핵심 표현이 아님', (l) => { task(l, 'translate_ko').ko_chunks[0]!.lemma = 'the sky'; }, /"the sky"가 이 구절의 핵심 표현이 아님/],
+  ['한국어로 번역하기가 없음', (l) => { payload(l, 'assemble').tasks.pop(); }, /한국어로 번역하기가 0개/],
+  ['블록을 이으면 해석과 다름', (l) => { translation(l).blocks[4] = '만드셨다'; }, /구간 해석 .*와 다름/],
+  ['한국어 오답 블록이 없음', (l) => { translation(l).distractors = []; }, /한국어 오답 블록이 없음/],
+  ['한국어 오답 블록이 정답과 같음', (l) => { translation(l).distractors.push('땅을.'); }, /오답 블록 "땅을."가 정답 블록과 같음/],
+  ['한국어 오답 블록이 표현의 뜻과 같음', (l) => { translation(l).distractors.push('지구를'); }, /오답 블록 "지구를"가 구간의 표현과 뜻이 같음/],
+  ['다른 어순에 블록이 빠짐', (l) => { translation(l).accepted_orders = [[1, 0, 2, 3]]; }, /accepted_orders \[1,0,2,3\]/],
+  ['다른 어순에 블록이 두 번 나옴', (l) => { translation(l).accepted_orders = [[0, 0, 2, 3, 4]]; }, /accepted_orders/],
+  ['ko_chunks의 범위가 잘못됨', (l) => { translation(l).ko_chunks[0]!.block_end = 5; }, /블록 범위 0~5/],
+  ['ko_chunks가 핵심 표현이 아님', (l) => { translation(l).ko_chunks[0]!.lemma = 'the sky'; }, /"the sky"가 이 구절의 핵심 표현이 아님/],
 ])('%s', (_name, breakIt, message) => {
   expect(errorsAfter(genesis, breakIt)).toContainEqual(expect.stringMatching(message));
 });
 
 test.each<[string, Break, RegExp]>([
-  ['짝 맞추기의 표현이 2개', (l) => { cards(l).splice(1, 1); }, /짝 맞추기를 쓰려면 표현이 3개/],
   ['영어 보기가 부족함', (l) => { cards(l)[1]!.choices_en = ['earth', 'ear']; }, /영어 보기: 오답 보기가 1개/],
   ['영어 보기의 정답이 표현과 다름', (l) => { cards(l)[1]!.choices_en![0] = 'the earth'; }, /정답이 표현과 다름/],
   ['영어 보기에 동의어가 있음', (l) => { addSynonym(l, 'earth', 'ground', '지면'); cards(l)[1]!.choices_en![1] = 'ground'; }, /영어 보기: "ground"/],
   ['영어 보기를 고를 표현이 부족함', (l) => { delete cards(l)[1]!.choices_en; }, /영어 보기: 오답 보기가 2개/],
-  ['듣고 문장 만들기의 오답 블록이 동의어', (l) => {
-    l.relations.push({ from: 'the salt of the earth', to: 'kind', type: 'synonym' });
-    l.lexemes.push({ lemma: 'kind', kind: 'word', ko_meaning: '친절한' });
-    task(l, 'listen_build').distractors = ['kind'];
-  }, /오답 블록 "kind"/],
+  ['상황의 오답이 1개', (l) => { transfer(l, 'situation').choices_ko.splice(2); }, /상황 고르기: 오답 보기가 1개/],
+  ['상황의 정답이 0번이 아님', (l) => { transfer(l, 'situation').answer_index = 1; }, /상황 고르기: 정답은 0번/],
+  ['상황이 겹침', (l) => { const { choices_ko: c } = transfer(l, 'situation'); c[2] = c[1]!; }, /상황 고르기: 보기가 겹침/],
+  ['끊어 읽기가 구간을 넘어감', (l) => { phrases(l)[2]!.token_end = 7; }, /구간의 끝 6에 맞지 않음/],
 ])('구간 레슨: %s', (_name, breakIt, message) => {
   expect(errorsAfter(matthew, breakIt)).toContainEqual(expect.stringMatching(message));
 });
 
 test('카드 2개와 5개는 허용한다', () => {
-  expect(errorsAfter(matthew, (l) => { cards(l).splice(1, 1); payload(l, 'warmup').match = false; })).toEqual([]);
+  expect(errorsAfter(matthew, (l) => { cards(l).splice(1, 1); })).toEqual([]);
   expect(errorsAfter(genesis, (l) => { cards(l).push(cards(l)[0]!); })).toEqual([]);
 });
 

@@ -1,5 +1,4 @@
 import { toLocalDate, type LocalDate } from '../domain/local-date';
-import { REVIEW_XP } from '../domain/score';
 import { applyReviewAnswer } from '../domain/srs';
 import { parseStep } from '../lesson/parse-step';
 import type { Register } from '../lesson/types';
@@ -31,7 +30,9 @@ async function loadWarmupCards(db: Db): Promise<Map<number, WarmupChoices>> {
   for (const { payloadJson } of rows) {
     const step = parseStep('warmup', payloadJson);
     if (step.type !== 'warmup') continue;
-    for (const card of step.cards) if (!cards.has(card.lexemeId)) cards.set(card.lexemeId, card);
+    for (const { lexemeId, choices, answerIndex } of step.cards) {
+      if (!cards.has(lexemeId)) cards.set(lexemeId, { lexemeId, choices, answerIndex });
+    }
   }
   return cards;
 }
@@ -69,7 +70,6 @@ export async function recordReviewAnswer(
 }
 
 /** 세션을 끝까지 마쳤을 때만 부른다. 그날이 학습일로 인정된다. */
-export async function completeReview(db: Db, now: Date): Promise<{ xp: number }> {
-  await addActivity(db, toLocalDate(now), { lessons: 0, reviews: 1, xp: REVIEW_XP });
-  return { xp: REVIEW_XP };
+export async function completeReview(db: Db, now: Date): Promise<void> {
+  await addActivity(db, toLocalDate(now), { lessons: 0, reviews: 1 });
 }

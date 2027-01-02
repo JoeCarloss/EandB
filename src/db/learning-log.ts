@@ -43,7 +43,7 @@ export interface LoggedAnswer {
   /** 복습에서 답했으면 null */
   lessonId: string | null;
   /** 'retry'는 레슨 끝에 다시 푼 답이다. */
-  stepType: 'warmup' | 'decode' | 'assemble' | 'transfer' | 'review' | 'retry';
+  stepType: 'warmup' | 'assemble' | 'transfer' | 'review' | 'retry';
   result: 'correct' | 'wrong' | 'skipped_known';
   responseMs: number;
 }
@@ -73,15 +73,14 @@ export async function logAnswer(
 export async function addActivity(
   db: Db,
   today: LocalDate,
-  added: { lessons: number; reviews: number; xp: number },
+  added: { lessons: number; reviews: number },
 ): Promise<void> {
   await db.runAsync(
-    `INSERT INTO daily_activity (local_date, lessons_done, reviews_done, xp) VALUES (?, ?, ?, ?)
+    `INSERT INTO daily_activity (local_date, lessons_done, reviews_done) VALUES (?, ?, ?)
      ON CONFLICT (local_date) DO UPDATE SET
        lessons_done = lessons_done + excluded.lessons_done,
-       reviews_done = reviews_done + excluded.reviews_done,
-       xp = xp + excluded.xp`,
-    [today, added.lessons, added.reviews, added.xp],
+       reviews_done = reviews_done + excluded.reviews_done`,
+    [today, added.lessons, added.reviews],
   );
 }
 

@@ -1,5 +1,4 @@
 import { addDays, toLocalDate } from '../domain/local-date';
-import { LESSON_XP } from '../domain/score';
 import { applyLessonAnswer, claimKnown } from '../domain/srs';
 import { addActivity, appendLog, loadStreak, logAnswer, type LoggedAnswer } from './learning-log';
 import type { Db } from './types';
@@ -43,7 +42,6 @@ export async function recordLessonAnswers(db: Db, record: AnswerRecord, now: Dat
 }
 
 export interface LessonSummary {
-  xp: number;
   streak: number;
   tomorrowWords: { lexemeId: number; lemma: string; koMeaning: string }[];
 }
@@ -66,7 +64,7 @@ export async function completeLesson(
          completed_at = excluded.completed_at`,
       [lessonId, score, now.toISOString()],
     );
-    await addActivity(db, today, { lessons: 1, reviews: 0, xp: LESSON_XP });
+    await addActivity(db, today, { lessons: 1, reviews: 0 });
   });
 
   const tomorrowWords = await db.getAllAsync<LessonSummary['tomorrowWords'][number]>(
@@ -76,5 +74,5 @@ export async function completeLesson(
      ORDER BY l.id`,
     [addDays(today, 1)],
   );
-  return { xp: LESSON_XP, streak: await loadStreak(db, today), tomorrowWords };
+  return { streak: await loadStreak(db, today), tomorrowWords };
 }

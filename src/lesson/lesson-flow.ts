@@ -1,6 +1,6 @@
 import type { LessonPage } from './types';
 
-/** 레슨의 진행 상태. 네 단계 → 틀린 문제 다시 풀기 → 오늘의 말씀 순서로 나온다. */
+/** 레슨의 진행 상태. 다섯 단계 → 틀린 문제 다시 풀기 → 오늘의 말씀 순서로 나온다. */
 export interface LessonFlow {
   page: LessonPage;
   /** 다시 푸는 문제이면 점수와 복습에 반영하지 않는다. */
@@ -12,6 +12,10 @@ export interface LessonFlow {
   finale: LessonPage | null;
 }
 
+/** "소리 없이 학습"이면 소리 내어 말하기를 뺀다. */
+export const pagesFor = (pages: LessonPage[], silentMode: boolean): LessonPage[] =>
+  silentMode ? pages.filter((page) => page.kind !== 'speak') : pages;
+
 export function startFlow(pages: LessonPage[], finale: LessonPage): LessonFlow {
   const [page, ...rest] = pages;
   if (!page) throw new Error('레슨에 화면이 없음');
@@ -21,7 +25,7 @@ export function startFlow(pages: LessonPage[], finale: LessonPage): LessonFlow {
 /** 지금 문제를 틀렸다. 다시 풀 문제의 맨 뒤에 넣는다. */
 export function markWrong(flow: LessonFlow): LessonFlow {
   // 다시 풀 때는 이미 틀린 표현이므로 "이미 알아요"로 넘길 수 없다.
-  const page = flow.page.kind === 'warmup' ? { ...flow.page, canSkip: false } : flow.page;
+  const page = 'canSkip' in flow.page ? { ...flow.page, canSkip: false } : flow.page;
   return { ...flow, retries: [...flow.retries, page] };
 }
 

@@ -1,4 +1,4 @@
-import { cutExcerpt, segmentVerse } from '../segment-verse';
+import { cutExcerpt, cutPhrases, segmentVerse, splitWords } from '../segment-verse';
 import type { LessonChunk } from '../types';
 
 const chunk = (tokenStart: number, tokenEnd: number): LessonChunk => ({
@@ -69,4 +69,20 @@ describe('구간 잘라 내기', () => {
     expect(cut(text, tokens, 0, 5).text).toBe('“Ask, and it will be given');
     expect(cut(text, tokens, 0, 6).text).toBe('“Ask, and it will be given—seek.”');
   });
+});
+
+test('끊어 읽을 덩어리로 나누고, 이으면 구간의 원문과 같다', () => {
+  const source = {
+    ...verse, id: 'Gen.1.1', translationId: 'engwebp', chunks: [], excerpt: { tokenStart: 3, tokenEnd: 9 }, excerptKo: '',
+  };
+  const phrases = cutPhrases(source, [{ tokenStart: 3, tokenEnd: 4 }, { tokenStart: 5, tokenEnd: 9 }]);
+  expect(phrases).toEqual(['God created ', 'the heavens and the earth.']);
+  expect(phrases.join('')).toBe(cutExcerpt(source).text);
+});
+
+test('단어마다 나누고, 이으면 원문과 같다', () => {
+  const text = '“Ask, and it will be given—seek.”';
+  const pieces = splitWords({ text, tokens: ['Ask', 'and', 'it', 'will', 'be', 'given', 'seek'] });
+  expect(pieces[0]).toEqual({ before: '“', word: 'Ask', after: ', ' });
+  expect(pieces.map(({ before, word, after }) => before + word + after).join('')).toBe(text);
 });

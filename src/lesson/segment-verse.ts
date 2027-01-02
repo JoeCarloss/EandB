@@ -64,3 +64,29 @@ export function segmentVerse(verse: Pick<LessonVerse, 'text' | 'tokens' | 'chunk
   if (position < verse.text.length) segments.push({ text: verse.text.slice(position), chunk: null });
   return segments;
 }
+
+/** 구간을 끊어 읽을 덩어리로 나눈다. 이으면 구간의 원문과 같다. */
+export function cutPhrases(verse: LessonVerse, phrases: { tokenStart: number; tokenEnd: number }[]): string[] {
+  const { text, tokens } = cutExcerpt(verse);
+  const ranges = findRanges({ text, tokens });
+  const starts = phrases.map((phrase, index) =>
+    index === 0 ? 0 : ranges[phrase.tokenStart - verse.excerpt.tokenStart]!.start,
+  );
+  return starts.map((start, index) => text.slice(start, starts[index + 1]));
+}
+
+/** 단어 하나와 앞뒤의 문장부호. 모두 이으면 원문과 같다. */
+export interface WordPiece {
+  before: string;
+  word: string;
+  after: string;
+}
+
+export function splitWords(verse: Pick<LessonVerse, 'text' | 'tokens'>): WordPiece[] {
+  const ranges = findRanges(verse);
+  return ranges.map(({ start, end }, index) => ({
+    before: index === 0 ? verse.text.slice(0, start) : '',
+    word: verse.text.slice(start, end),
+    after: verse.text.slice(end, ranges[index + 1]?.start),
+  }));
+}

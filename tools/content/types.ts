@@ -43,40 +43,50 @@ export interface Chunk {
 
 export interface WarmupCard {
   lemma: string;
-  mode: 'audio_to_meaning' | 'audio_to_word';
+  /** 소리 듣고 뜻 고르기 | 소리 듣고 단어 고르기 | 뜻을 보고 구절에서 찾기 */
+  mode: 'audio_to_meaning' | 'audio_to_word' | 'find_in_verse';
+  /** 어느 유형이든 적는다. 복습이 이 보기를 쓴다. */
   choices_ko: string[];
   /** audio_to_word의 영어 보기. 없으면 빌드가 다른 표현에서 고른다. */
   choices_en?: string[];
   answer_index: number;
 }
 
-export type AssembleTask =
-  | { mode: 'cloze'; text_with_blank: string; target_lemma: string; choices: string[]; answer_index: number }
-  | {
-      mode: 'translate_ko';
-      verse_id: string;
-      blocks: string[];
-      distractors: string[];
-      /** 정답으로 인정할 다른 어순. blocks의 번호로 적는다. */
-      accepted_orders?: number[][];
-      /** 블록 범위(끝 포함)가 어느 표현에 해당하는지 */
-      ko_chunks: { lemma: string; block_start: number; block_end: number }[];
-    }
-  | { mode: 'listen_build'; verse_id: string; distractors?: string[] }
-  | { mode: 'word_bank'; verse_id: string; distractors: string[] };
+export interface TranslateTask {
+  mode: 'translate_ko';
+  verse_id: string;
+  blocks: string[];
+  distractors: string[];
+  /** 정답으로 인정할 다른 어순. blocks의 번호로 적는다. */
+  accepted_orders?: number[][];
+  /** 블록 범위(끝 포함)가 어느 표현에 해당하는지 */
+  ko_chunks: { lemma: string; block_start: number; block_end: number }[];
+}
+
+export type TransferTask =
+  /** 표현을 쓰기에 알맞은 상황 고르기 */
+  | { mode: 'situation'; choices_ko: string[]; answer_index: number }
+  /** 표현을 알맞게 쓴 문장 고르기. note_ko는 오답이 어색한 이유 */
+  | { mode: 'usage'; choices: string[]; answer_index: number; note_ko: string }
+  /** 현대 문장의 빈칸 채우기 */
+  | { mode: 'cloze'; text_with_blank: string; answer_tokens: string[] }
+  /** 예문을 따라 말하기. 채점하지 않는다. */
+  | { mode: 'speak' };
 
 export type Step =
-  | { type: 'warmup'; payload: { allow_skip_known: boolean; match?: boolean; cards: WarmupCard[] } }
-  | { type: 'decode'; payload: { verse_id: string; min_listens: number } }
-  | { type: 'assemble'; payload: { tasks: AssembleTask[] } }
   | {
-      type: 'transfer';
+      type: 'decode';
       payload: {
-        target_lemma: string;
-        idiom?: boolean;
-        check: { mode: 'cloze'; text_with_blank: string; answer_tokens: string[] };
+        verse_id: string;
+        min_listens: number;
+        /** 끊어 읽을 덩어리. 절 전체 기준이고 끝을 포함한다. */
+        phrases?: { token_start: number; token_end: number }[];
       };
-    };
+    }
+  | { type: 'warmup'; payload: { allow_skip_known: boolean; cards: WarmupCard[] } }
+  | { type: 'assemble'; payload: { tasks: TranslateTask[] } }
+  | { type: 'recall'; payload: { verse_id: string } }
+  | { type: 'transfer'; payload: { target_lemma: string; idiom?: boolean; tasks: TransferTask[] } };
 
 /** 검수와 승인 기록. 승인은 사람이 했을 때만 적는다. */
 export interface Review {

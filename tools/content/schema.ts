@@ -1,6 +1,6 @@
 // content.db 스키마. docs/SPEC.md 4.1절과 같아야 한다.
 // 앱이 읽는 구조가 바뀌면 SCHEMA_VERSION을 올린다.
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -124,7 +124,7 @@ CREATE TABLE lesson_step (
   id            INTEGER PRIMARY KEY,
   lesson_id     TEXT NOT NULL REFERENCES lesson(id),
   seq           INTEGER NOT NULL,
-  type          TEXT NOT NULL,       -- 'warmup' | 'decode' | 'assemble' | 'transfer'
+  type          TEXT NOT NULL,       -- 'decode' | 'warmup' | 'assemble' | 'recall' | 'transfer'
   payload_json  TEXT NOT NULL
 );
 `;
