@@ -6,12 +6,14 @@ import type {
   Gloss,
   Lesson,
   LessonChunk,
+  LessonExcerpt,
   LessonPage,
   LessonVerse,
   Register,
   TodayVerse,
   VersePart,
   VerseRange,
+  WriteBlank,
 } from './types';
 
 interface VerseRow {
@@ -121,10 +123,14 @@ interface KoreanRow {
   isContinued: number;
 }
 
-/** 나눈 절에서 앞 레슨이 배운 부분의 번역. 마친 레슨이면 내 번역, 아니면 모범 번역을 쓴다. */
-async function loadEarlierTranslation(db: Db, lessonId: string, verseId: string): Promise<string | null> {
-  const rows = await db.getAllAsync<{ text: string }>(
-    `SELECT COALESCE(m.translation_ko, lv.excerpt_ko) AS text
+/** 같은 장의 앞 레슨들이 배운 이 절의 번역. 마친 레슨이면 내 번역, 아니면 모범 번역을 쓴다. 배운 레슨이 없으면 null */
+async function loadEarlierTranslation(
+  db: Db,
+  lessonId: string,
+  verseId: string,
+): Promise<{ text: string; isModel: boolean } | null> {
+  const rows = await db.getAllAsync<{ text: string; isModel: number }>(
+    `SELECT COALESCE(m.translation_ko, lv.excerpt_ko) AS text, m.translation_ko IS NULL AS isModel
      FROM content.lesson l
      JOIN content.lesson e ON e.path_id = l.path_id AND e.seq < l.seq
      JOIN content.path p ON p.id = l.path_id AND p.kind = 'chapter'
@@ -133,7 +139,8 @@ async function loadEarlierTranslation(db: Db, lessonId: string, verseId: string)
      WHERE l.id = ? ORDER BY e.seq`,
     [verseId, lessonId],
   );
-  return rows.length > 0 ? rows.map((row) => row.text).join(' ') : null;
+  if (rows.length === 0) return null;
+  return { text: rows.map((row) => row.text).join(' '), isModel: rows.some((row) => row.isModel === 1) };
 }
 
 /** 오늘의 말씀. 개역한글은 여기에서만 읽는다. 없는 레슨이면 빈 배열 */
@@ -162,12 +169,77 @@ export async function loadTodayVerses(db: Db, lessonId: string): Promise<TodayVe
       // 나눈 절도 마지막 레슨에서는 절 전체를 보여준다.
       excerpt: cutExcerpt(verse, korean.isContinued ? verse.range : undefined),
       excerptKo: verse.excerptKo,
-      earlierKo: korean.isContinued ? null : await loadEarlierTranslation(db, lessonId, verse.id),
+      earlierKo: korean.isContinued ? null : ((await loadEarlierTranslation(db, lessonId, verse.id))?.text ?? null),
       koreanText: korean.isContinued ? null : korean.koreanText,
       koNote: korean.koNote,
     };
   };
   return Promise.all([...verses.values()].map(load));
+}
+
+/** 완독 레슨이 다시 보는 장의 모든 절과 그 번역. 앞 레슨들에서 모은다. */
+async function loadChapter(db: Db, lessonId: string): Promise<TodayVerse[]> {
+  const korean = await db.getAllAsync<{ verseId: string; koreanText: string; koNote: string | null }>(
+    `SELECT lv.verse_id AS verseId, t.text AS koreanText, lv.ko_note AS koNote
+     FROM content.lesson l
+     JOIN content.lesson e ON e.path_id = l.path_id AND e.seq < l.seq
+     JOIN content.lesson_verse lv ON lv.lesson_id = e.id
+     JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = 'korrv'
+     WHERE l.id = ? ORDER BY e.seq`,
+    [lessonId],
+  );
+  const load = async ({ verseId, ...verse }: VersePart): Promise<TodayVerse> => {
+    const rows = korean.filter((row) => row.verseId === verseId);
+    const translation = await loadEarlierTranslation(db, lessonId, verseId);
+    if (!rows[0] || !translation) throw new Error(`구절 "${verseId}"의 한국어가 없음`);
+    return {
+      id: verseId,
+      ...verse,
+      excerptKo: translation.text,
+      isModel: translation.isModel,
+      earlierKo: null,
+      koreanText: rows[0].koreanText,
+      koNote: rows.map((row) => row.koNote).filter(Boolean).join(' ') || null,
+    };
+  };
+  return Promise.all((await loadChapterSoFar(db, lessonId)).map(load));
+}
+
+/** 빈칸이 카드로 배운 표현에 속하면 그 표현과 잇는다. position은 excerpt의 처음부터 센다. */
+function toBlank({ chunks }: LessonExcerpt, position: number): WriteBlank {
+  const chunk = chunks.find(
+    ({ isCore, tokenStart, tokenEnd }) => isCore && position >= tokenStart && position <= tokenEnd,
+  );
+  return { position, lexemeId: chunk?.lexemeId ?? null };
+}
+
+/** 완독 레슨의 화면. 장 전체 읽기 → 절마다 한 단어 쓰기 → 절마다 뜻 비교 */
+function toChapterPages(verses: TodayVerse[], words: Extract<Step, { type: 'complete' }>['words']): LessonPage[] {
+  // 개역한글은 마지막 화면에만 넣는다.
+  const parts = verses.map(({ id, translationId, excerpt }): VersePart => ({ verseId: id, translationId, excerpt }));
+  return [
+    { kind: 'read_chapter', verses: parts, endsPart: 1 },
+    ...words.map(({ verseId, blank, distractors }, index): LessonPage => {
+      const at = verses.findIndex(({ id }) => id === verseId);
+      const part = parts[at];
+      if (!part) throw new Error(`구절 "${verseId}"가 장에 없음`);
+      return {
+        kind: 'write',
+        ...part,
+        excerptKo: verses[at]!.excerptKo,
+        blanks: [toBlank(part.excerpt, blank)],
+        distractors,
+        endsPart: index === words.length - 1 ? 2 : undefined,
+      };
+    }),
+    ...verses.map(({ excerptKo, isModel = false }, index): LessonPage => ({
+      kind: 'compare',
+      ...parts[index]!,
+      translation: excerptKo,
+      isModel,
+      endsPart: index === verses.length - 1 ? 3 : undefined,
+    })),
+  ];
 }
 
 /** 레슨을 읽어 화면 순서대로 펼친다. 중간에 막히지 않도록 필요한 것을 시작 전에 모두 불러온다. */
@@ -176,8 +248,9 @@ export async function loadLesson(
   examples: ExampleGenerator,
   lessonId: string,
 ): Promise<Lesson> {
-  const lesson = await db.getFirstAsync<{ titleKo: string }>(
-    'SELECT title_ko AS titleKo FROM content.lesson WHERE id = ?',
+  const lesson = await db.getFirstAsync<{ titleKo: string; pathTitle: string }>(
+    `SELECT l.title_ko AS titleKo, p.title_ko AS pathTitle
+     FROM content.lesson l JOIN content.path p ON p.id = l.path_id WHERE l.id = ?`,
     [lessonId],
   );
   if (!lesson) throw new Error(`레슨 "${lessonId}"가 없음`);
@@ -217,6 +290,8 @@ export async function loadLesson(
     return { verseId, translationId, excerpt };
   };
 
+  /** 완독 레슨이면 장의 모든 절 */
+  let chapter: TodayVerse[] | null = null;
   const toPages = async (step: Step): Promise<LessonPage[]> => {
     switch (step.type) {
       case 'decode': {
@@ -264,14 +339,12 @@ export async function loadLesson(
       }
       case 'write': {
         const verse = wholeVerse(step.verseId);
-        const core = verse.excerpt.chunks.filter((chunk) => chunk.isCore);
-        const blanks = step.blanks.map((blank) => {
-          const position = shift(step.verseId, blank);
-          const chunk = core.find(({ tokenStart, tokenEnd }) => position >= tokenStart && position <= tokenEnd);
-          return { position, lexemeId: chunk?.lexemeId ?? null };
-        });
+        const blanks = step.blanks.map((blank) => toBlank(verse.excerpt, shift(step.verseId, blank)));
         return [{ kind: 'write', ...verse, excerptKo: verseOf(step.verseId).excerptKo, blanks, distractors: step.distractors }];
       }
+      case 'complete':
+        chapter = await loadChapter(db, lessonId);
+        return toChapterPages(chapter, step.words);
       case 'transfer': {
         const { lexemeId, isIdiom, tasks } = step;
         const { lemma, koMeaning } = await wordOf(lexemeId);
@@ -304,6 +377,8 @@ export async function loadLesson(
   );
   const pages: LessonPage[] = [];
   for (const row of rows) pages.push(...(await toPages(parseStep(row.type, row.payloadJson))));
-  const todayVerse: Lesson['todayVerse'] = { kind: 'today_verse', verses: await loadTodayVerses(db, lessonId) };
+  const todayVerse: Lesson['todayVerse'] = chapter
+    ? { kind: 'today_verse', verses: chapter, chapterTitle: lesson.pathTitle }
+    : { kind: 'today_verse', verses: await loadTodayVerses(db, lessonId) };
   return { id: lessonId, titleKo: lesson.titleKo, pages, todayVerse };
 }

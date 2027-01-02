@@ -14,6 +14,8 @@ export type Step =
   | ({ type: 'grammar' } & Grammar)
   /** blanks는 절 전체 기준의 위치 */
   | { type: 'write'; verseId: string; blanks: number[]; distractors: string[] }
+  /** 완독 레슨. 절마다 쓸 단어 하나. blank는 절 전체 기준의 위치 */
+  | { type: 'complete'; words: { verseId: string; blank: number; distractors: string[] }[] }
   | { type: 'transfer'; lexemeId: number; isIdiom: boolean; tasks: TransferTask[] };
 
 interface Grammar {
@@ -186,6 +188,15 @@ export function parseStep(type: string, payloadJson: string): Step {
         verseId: payload.string('verse_id'),
         blanks: payload.integers('blanks'),
         distractors: payload.strings('distractors'),
+      };
+    case 'complete':
+      return {
+        type,
+        words: payload.objects('words').map((word) => ({
+          verseId: word.string('verse_id'),
+          blank: word.integer('blank'),
+          distractors: word.strings('distractors'),
+        })),
       };
     case 'transfer':
       return {

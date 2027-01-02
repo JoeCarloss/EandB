@@ -24,39 +24,98 @@ export async function saveMyVerses(db: Db, lessonId: string, verses: VerseTransl
   }
 }
 
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+interface SavedVerse extends VerseTranslation {
+  /** 이 절을 배운 레슨. 나눈 절을 이었으면 마지막 레슨이고, 그 레슨의 오늘의 말씀에 절 전체가 있다. */
+  lessonId: string;
+  completedAt: string;
+  lastShownAt: string | null;
+  /** 콘텐츠를 바꿔 레슨이 없어졌으면 null */
+  source: {
+    pathId: string;
+    translationId: string;
+    text: string;
+    tokensJson: string;
+    tokenStart: number;
+    tokenEnd: number;
+  } | null;
+  /** 나눈 절인데 아직 마치지 않은 레슨이 있는가 */
+  isUnfinished: boolean;
+}
+
+/**
+ * 저장한 번역. 나눈 절은 그 절의 레슨을 모두 마쳤으면 번역을 이어 하나로 만든다(Q-75).
+ * 저장한 행은 레슨마다 그대로 두고 읽을 때만 잇는다.
+ */
+async function loadSavedVerses(db: Db): Promise<SavedVerse[]> {
+  const rows = await db.getAllAsync<
+    Omit<SavedVerse, 'source' | 'isUnfinished'> & Nullable<NonNullable<SavedVerse['source']>> & { lessonsOfVerse: number }
+  >(
+    `SELECT m.lesson_id AS lessonId, m.verse_id AS verseId, m.translation_ko AS translationKo,
+            m.completed_at AS completedAt, m.last_shown_at AS lastShownAt, l.path_id AS pathId,
+            t.translation_id AS translationId, t.text, t.tokens_json AS tokensJson,
+            lv.token_start AS tokenStart, lv.token_end AS tokenEnd,
+            (SELECT COUNT(*) FROM content.lesson_verse ov JOIN content.lesson o ON o.id = ov.lesson_id
+             WHERE o.path_id = l.path_id AND ov.verse_id = m.verse_id) AS lessonsOfVerse
+     FROM my_verse m
+     LEFT JOIN content.lesson_verse lv ON lv.lesson_id = m.lesson_id AND lv.verse_id = m.verse_id
+     LEFT JOIN content.lesson l ON l.id = lv.lesson_id
+     LEFT JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = lv.translation_id
+     ORDER BY lv.token_start, m.lesson_id`,
+    [],
+  );
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    // 같은 절이 짧은 말씀에도 있을 수 있으므로 장마다 따로 잇는다.
+    const key = `${row.pathId ?? row.lessonId} ${row.verseId}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  const toVerse = (parts: typeof rows, isUnfinished: boolean): SavedVerse => {
+    const first = parts[0]!;
+    const last = parts.at(-1)!;
+    const { pathId, translationId, text, tokensJson, tokenStart } = first;
+    const shown = parts.flatMap((part) => part.lastShownAt ?? []).sort();
+    return {
+      lessonId: last.lessonId,
+      verseId: first.verseId,
+      translationKo: parts.map((part) => part.translationKo).join(' '),
+      completedAt: parts.map((part) => part.completedAt).sort().at(-1)!,
+      lastShownAt: shown.at(-1) ?? null,
+      source:
+        pathId === null || translationId === null || text === null || tokensJson === null || tokenStart === null || last.tokenEnd === null
+          ? null
+          : { pathId, translationId, text, tokensJson, tokenStart, tokenEnd: last.tokenEnd },
+      isUnfinished,
+    };
+  };
+  return [...groups.values()].flatMap((parts) =>
+    parts.length < parts[0]!.lessonsOfVerse
+      ? parts.map((part) => toVerse([part], true))
+      : [toVerse(parts, false)],
+  );
+}
+
 export interface MyVerse extends VerseTranslation {
   lessonId: string;
   completedAt: string;
-  /** 레슨이 배운 영어 본문. 나눈 절이면 그 부분이다. 콘텐츠를 바꿔 레슨이 없어졌으면 null */
+  /** 배운 영어 본문. 나눈 절을 아직 다 배우지 않았으면 배운 부분이다. 콘텐츠를 바꿔 레슨이 없어졌으면 null */
   english: { translationId: string; text: string; isPartial: boolean } | null;
 }
 
 /** S8 나의 말씀 모음. 최근에 마친 것부터 보여준다. */
 export async function loadMyVerses(db: Db): Promise<MyVerse[]> {
-  const rows = await db.getAllAsync<
-    Omit<MyVerse, 'english'> & {
-      translationId: string | null;
-      text: string;
-      tokensJson: string;
-      tokenStart: number;
-      tokenEnd: number;
-    }
-  >(
-    `SELECT m.lesson_id AS lessonId, m.verse_id AS verseId, m.translation_ko AS translationKo,
-            m.completed_at AS completedAt, t.translation_id AS translationId, t.text,
-            t.tokens_json AS tokensJson, lv.token_start AS tokenStart, lv.token_end AS tokenEnd
-     FROM my_verse m
-     LEFT JOIN content.lesson_verse lv ON lv.lesson_id = m.lesson_id AND lv.verse_id = m.verse_id
-     LEFT JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = lv.translation_id
-     ORDER BY m.completed_at DESC, lv.seq`,
-    [],
-  );
-  return rows.map(({ translationId, text, tokensJson, tokenStart, tokenEnd, ...verse }) => {
-    if (translationId === null) return { ...verse, english: null };
-    const whole = { text, tokens: JSON.parse(tokensJson) as string[], chunks: [], glosses: [] };
-    const excerpt = cutExcerpt(whole, { tokenStart, tokenEnd });
-    return { ...verse, english: { translationId, text: excerpt.text, isPartial: excerpt.isPartial } };
-  });
+  const saved = await loadSavedVerses(db);
+  return saved
+    .sort((a, b) => (a.completedAt < b.completedAt ? 1 : a.completedAt > b.completedAt ? -1 : 0))
+    .map(({ lessonId, verseId, translationKo, completedAt, source }) => {
+      const verse = { lessonId, verseId, translationKo, completedAt };
+      if (!source) return { ...verse, english: null };
+      const { translationId, text, tokensJson, ...range } = source;
+      const whole = { text, tokens: JSON.parse(tokensJson) as string[], chunks: [], glosses: [] };
+      const excerpt = cutExcerpt(whole, range);
+      return { ...verse, english: { translationId, text: excerpt.text, isPartial: excerpt.isPartial } };
+    });
 }
 
 /** 모음에서 누른 레슨의 오늘의 말씀 */
@@ -75,23 +134,25 @@ export async function loadMyTodayVerse(
 
 /**
  * 레슨을 시작할 때 떠올릴 지난 구절(Q-56). 오늘보다 앞선 날에 마친 것 중 본 지 가장 오래된 구절이다.
- * 지금 여는 레슨의 구절과 콘텐츠에서 없어진 구절은 뺀다. 없으면 null
- * 장 레슨의 절은 내지 않는다. 나눈 절을 하나로 잇는 일(Q-75)은 M5h에서 한다.
+ * 지금 여는 레슨의 구절과 콘텐츠에서 없어진 구절은 뺀다. 나눈 절은 모두 배운 뒤에만 낸다(Q-75). 없으면 null
  */
 export async function loadPastVerse(db: Db, lessonId: string, now: Date): Promise<LessonPage | null> {
-  const rows = await db.getAllAsync<VerseTranslation & { lessonId: string; completedAt: string }>(
-    `SELECT m.lesson_id AS lessonId, m.verse_id AS verseId, m.translation_ko AS translationKo,
-            m.completed_at AS completedAt
-     FROM my_verse m
-     JOIN content.lesson_verse lv ON lv.lesson_id = m.lesson_id AND lv.verse_id = m.verse_id
-     JOIN content.lesson l ON l.id = m.lesson_id
-     JOIN content.path p ON p.id = l.path_id AND p.kind = 'topic'
-     WHERE m.verse_id NOT IN (SELECT verse_id FROM content.lesson_verse WHERE lesson_id = ?)
-     ORDER BY MAX(m.completed_at, COALESCE(m.last_shown_at, '')), m.lesson_id, lv.seq`,
+  const opening = await db.getAllAsync<{ verseId: string }>(
+    'SELECT verse_id AS verseId FROM content.lesson_verse WHERE lesson_id = ?',
     [lessonId],
   );
   const today = toLocalDate(now);
-  const past = rows.find((row) => toLocalDate(new Date(row.completedAt)) < today);
+  const seenAt = ({ completedAt, lastShownAt }: SavedVerse) =>
+    lastShownAt && lastShownAt > completedAt ? lastShownAt : completedAt;
+  const [past] = (await loadSavedVerses(db))
+    .filter(
+      (verse) =>
+        verse.source !== null &&
+        !verse.isUnfinished &&
+        !opening.some(({ verseId }) => verseId === verse.verseId) &&
+        toLocalDate(new Date(verse.completedAt)) < today,
+    )
+    .sort((a, b) => (seenAt(a) < seenAt(b) ? -1 : seenAt(a) > seenAt(b) ? 1 : 0));
   if (!past) return null;
   const verse = (await loadTodayVerses(db, past.lessonId)).find(({ id }) => id === past.verseId)!;
   return {

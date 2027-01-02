@@ -1,0 +1,23 @@
+{
+  "lesson": { "id": "ps-023-08", "path_id": "ps-023", "seq": 8, "level": 3, "title_ko": "시편 23편 완독" },
+  "verses": [],
+  "lexemes": [],
+  "relations": [],
+  "chunks": [],
+  "usage_examples": [],
+  "steps": [
+    {
+      "type": "complete",
+      "payload": {
+        "words": [
+          { "verse_id": "Ps.23.1", "blank": 4, "distractors": ["slowly", "should"] },
+          { "verse_id": "Ps.23.2", "blank": 9, "distractors": ["loudly", "lesson"] },
+          { "verse_id": "Ps.23.3", "blank": 3, "distractors": ["soft", "said"] },
+          { "verse_id": "Ps.23.4", "blank": 14, "distractors": ["far", "family"] },
+          { "verse_id": "Ps.23.5", "blank": 19, "distractors": ["clearly", "could"] },
+          { "verse_id": "Ps.23.6", "blank": 23, "distractors": ["forget", "for"] }
+        ]
+      }
+    }
+  ]
+}

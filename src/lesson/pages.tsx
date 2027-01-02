@@ -14,6 +14,7 @@ import {
   CheckFooter,
   Choice,
   Feedback,
+  ModelTranslationLabel,
   ModernLabel,
   MyTranslationLabel,
   PageFrame,
@@ -23,7 +24,7 @@ import {
   WordTiles,
 } from './components';
 import { segmentVerse, splitWords, type VerseSegment } from './segment-verse';
-import type { LessonExcerpt, LessonPage, Register } from './types';
+import type { LessonExcerpt, LessonPage, Register, VersePart } from './types';
 import { useSpeech } from './use-speech';
 import { formatReference } from './verse-reference';
 
@@ -235,11 +236,31 @@ function MeaningCard({ segment }: { segment: VerseSegment }) {
   );
 }
 
+/** 여러 절을 이어 보여주고, 누른 단어의 뜻을 그 절 아래에 둔다. 절이 많아도 보이게 하기 위해서다. */
+function ReadableVerses({ verses }: { verses: VersePart[] }) {
+  const [selected, setSelected] = useState<{ verseId: string; segment: VerseSegment } | null>(null);
+  return (
+    <>
+      {verses.map(({ verseId, excerpt }) => (
+        <View key={verseId} style={styles.readVerse}>
+          <Text style={styles.reference}>{formatReference(verseId) + (excerpt.isPartial ? ' 일부' : '')}</Text>
+          <TappableVerse
+            excerpt={excerpt}
+            selected={selected?.segment ?? null}
+            onSelect={(segment) => setSelected({ verseId, segment })}
+          />
+          {selected?.verseId === verseId && <MeaningCard segment={selected.segment} />}
+        </View>
+      ))}
+      <Text style={styles.note}>막히는 단어를 누르면 뜻을 볼 수 있어요.</Text>
+    </>
+  );
+}
+
 /** 이어 읽기: 장의 첫 절부터 지난 레슨까지 배운 곳을 다시 듣고 읽는다. 채점하지 않는다. */
 export function RereadPage({ page, onNext }: PageProps<'reread'>) {
   const { verses } = page;
   const { speak, failed } = useSpeech();
-  const [selected, setSelected] = useState<{ verseId: string; segment: VerseSegment } | null>(null);
   return (
     <PageFrame footer={<Button label="오늘의 절로" onPress={onNext} />}>
       <Text style={styles.instruction}>지난번까지 읽은 곳이에요. 처음부터 이어서 읽어 보세요</Text>
@@ -250,19 +271,56 @@ export function RereadPage({ page, onNext }: PageProps<'reread'>) {
         onPress={() => speak(verses.map(({ excerpt }) => excerpt.text).join(' '))}
       />
       <SpeechNotice failed={failed} />
-      {verses.map(({ verseId, excerpt }) => (
-        <View key={verseId} style={styles.readVerse}>
-          <Text style={styles.reference}>{formatReference(verseId) + (excerpt.isPartial ? ' 일부' : '')}</Text>
-          <TappableVerse
-            excerpt={excerpt}
-            selected={selected?.segment ?? null}
-            onSelect={(segment) => setSelected({ verseId, segment })}
-          />
-          {/* 절이 많아도 보이도록 누른 단어의 절 아래에 뜻을 둔다. */}
-          {selected?.verseId === verseId && <MeaningCard segment={selected.segment} />}
+      <ReadableVerses verses={verses} />
+    </PageFrame>
+  );
+}
+
+/** 완독 1: 장 전체를 소리와 번역 없이 읽는다. */
+export function ReadChapterPage({ page, onNext }: PageProps<'read_chapter'>) {
+  return (
+    <PageFrame footer={<Button label="다 읽었어요" onPress={onNext} />}>
+      <Text style={styles.instruction}>배운 절을 모두 모았어요. 처음부터 끝까지 스스로 읽어 보세요</Text>
+      <BibleLabel translationId={page.verses[0]!.translationId} />
+      <ReadableVerses verses={page.verses} />
+    </PageFrame>
+  );
+}
+
+/** 완독 3: 뜻을 먼저 말해 본 뒤 내 번역을 펼쳐 비교한다. 채점하지 않고 다시 볼지만 고른다. */
+export function ComparePage({
+  page,
+  isRetry,
+  onChoose,
+}: Pick<PageProps<'compare'>, 'page'> & {
+  /** 다시 보는 절이면 더 고르지 않고 넘어간다. */
+  isRetry: boolean;
+  onChoose: (again: boolean) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const footer = () => {
+    if (!isOpen) return <Button label="번역 펼치기" onPress={() => setIsOpen(true)} />;
+    if (isRetry) return <Button label="계속" onPress={() => onChoose(false)} />;
+    return (
+      <>
+        <Button label="잘 됐어요" onPress={() => onChoose(false)} />
+        <Button label="다시 볼래요" variant="secondary" onPress={() => onChoose(true)} />
+      </>
+    );
+  };
+  return (
+    <PageFrame footer={footer()}>
+      <Text style={styles.instruction}>
+        {isOpen ? '내가 말한 뜻과 비교해 보세요' : '이 절의 뜻을 소리 내어 또는 마음속으로 말해 보세요'}
+      </Text>
+      <BibleLabel translationId={page.translationId} />
+      <ReadableVerses verses={[page]} />
+      {isOpen && (
+        <View accessibilityLiveRegion="polite" style={styles.card}>
+          {page.isModel ? <ModelTranslationLabel /> : <MyTranslationLabel />}
+          <Text style={styles.gloss}>{page.translation}</Text>
         </View>
-      ))}
-      <Text style={styles.note}>막히는 단어를 누르면 뜻을 볼 수 있어요.</Text>
+      )}
     </PageFrame>
   );
 }
@@ -748,14 +806,14 @@ export function TodayVersePage({
 }: PageProps<'today_verse'> & { translations: Record<string, string>; actionLabel?: string }) {
   return (
     <PageFrame footer={<Button label={actionLabel} onPress={onNext} />}>
-      <Text style={styles.title}>오늘의 말씀</Text>
+      <Text style={styles.title}>{page.chapterTitle ?? '오늘의 말씀'}</Text>
       {page.verses.map((verse) => (
         <View key={verse.id} style={styles.todayVerse}>
           <Text style={styles.reference}>{formatReference(verse.id)}</Text>
           <BibleLabel translationId={verse.translationId} isPartial={verse.excerpt.isPartial} />
           <VerseText excerpt={verse.excerpt} />
           <View style={styles.card}>
-            <MyTranslationLabel />
+            {verse.isModel ? <ModelTranslationLabel /> : <MyTranslationLabel />}
             <Text style={styles.gloss}>
               {[verse.earlierKo, translations[verse.id] ?? verse.excerptKo].filter(Boolean).join(' ')}
             </Text>

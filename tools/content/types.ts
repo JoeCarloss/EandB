@@ -125,6 +125,17 @@ export interface WritePayload {
   distractors: string[];
 }
 
+/** 완독 레슨. 구절과 해석은 앱이 같은 장의 앞 레슨에서 모은다. 여기에는 절마다 쓸 단어 하나만 적는다. */
+export interface CompletePayload {
+  words: {
+    verse_id: string;
+    /** 빈칸으로 둘 토큰의 위치. 절 전체 기준 */
+    blank: number;
+    /** 고르기로 바꿨을 때 섞을 오답 */
+    distractors: string[];
+  }[];
+}
+
 export type Step =
   | {
       type: 'decode';
@@ -142,6 +153,7 @@ export type Step =
   /** 장 레슨에만 쓴다. */
   | { type: 'grammar'; payload: GrammarPayload }
   | { type: 'write'; payload: WritePayload }
+  | { type: 'complete'; payload: CompletePayload }
   | { type: 'transfer'; payload: { target_lemma: string; idiom?: boolean; tasks: TransferTask[] } };
 
 /** 검수와 승인 기록. 승인은 사람이 했을 때만 적는다. */
@@ -163,6 +175,7 @@ export interface LessonSource {
     title_ko: string;
     est_seconds?: number;
   };
+  /** 완독 레슨에는 없다. */
   verses: Verse[];
   lexemes: Lexeme[];
   relations: { from: string; to: string; type: string }[];

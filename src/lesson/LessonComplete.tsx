@@ -6,10 +6,19 @@ import { colors } from '../ui/theme';
 import { PageFrame } from './components';
 
 /** S5 레슨 완료 */
-export function LessonComplete({ summary, onHome }: { summary: LessonSummary; onHome: () => void }) {
+export function LessonComplete({
+  summary,
+  chapterTitle,
+  onHome,
+}: {
+  summary: LessonSummary;
+  /** 완독 레슨이면 장의 이름 */
+  chapterTitle?: string;
+  onHome: () => void;
+}) {
   return (
     <PageFrame footer={<Button label="홈으로" onPress={onHome} />}>
-      <Text style={styles.title}>레슨 완료</Text>
+      <Text style={styles.title}>{chapterTitle ? `${chapterTitle} 완독` : '레슨 완료'}</Text>
       <View style={styles.stat}>
         <Text style={styles.text}>말씀과 함께한 날</Text>
         <Text style={styles.value}>{`${summary.learningDays}일`}</Text>

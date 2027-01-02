@@ -45,6 +45,11 @@ export function MyTranslationLabel() {
   return <Text style={[styles.sourceLabel, styles.modernLabel]}>내가 완성한 번역 · 이해를 돕는 해석</Text>;
 }
 
+/** 아직 마치지 않은 레슨의 절에는 내 번역이 없어 준비한 해석을 보여준다. */
+export function ModelTranslationLabel() {
+  return <Text style={[styles.sourceLabel, styles.modernLabel]}>준비된 번역 · 이해를 돕는 해석</Text>;
+}
+
 /** iOS는 무음 모드에서 TTS 소리가 나지 않는다. */
 export function SpeechNotice({ failed }: { failed: boolean }) {
   if (failed) return <Text style={styles.notice}>이 기기에서 영어 음성을 재생하지 못했어요.</Text>;

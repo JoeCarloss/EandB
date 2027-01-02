@@ -59,18 +59,22 @@ describe('표현을 다시 학습하기', () => {
   });
 });
 
-describe('모든 레슨을 마친 뒤', () => {
+describe('짧은 말씀이나 장을 모두 마친 뒤', () => {
   const finish = (lessonId: string, date: number) => completeLesson(db, lessonId, 100, [], day(date));
 
   test('마친 지 가장 오래된 레슨을 권하고, 다시 마치면 다음 것으로 넘어간다', async () => {
-    // 장 레슨은 더 늦게 마친 것으로 둔다.
-    for (const number of [1, 2, 3, 4, 5, 6, 7]) await finish(`ps-023-0${number}`, 13);
+    const shortVerse = async () => (await loadHome(db, day(12))).shortVerse;
     await finish(MATTHEW, 10);
-    expect((await loadHome(db, day(10))).replayLesson).toBeNull(); // 아직 마치지 않은 레슨이 있다
+    expect(await shortVerse()).toMatchObject({ isReplay: false, lesson: { id: GENESIS } });
     await finish(GENESIS, 11);
-    expect(await loadHome(db, day(12))).toMatchObject({ todayLesson: null, replayLesson: { id: MATTHEW } });
+    expect(await shortVerse()).toMatchObject({ isReplay: true, lesson: { id: MATTHEW } });
     await finish(MATTHEW, 12);
-    expect((await loadHome(db, day(12))).replayLesson).toMatchObject({ id: GENESIS });
+    expect(await shortVerse()).toMatchObject({ isReplay: true, lesson: { id: GENESIS } });
+
+    for (const number of [1, 2, 3, 4, 5, 6, 7, 8]) await finish(`ps-023-0${number}`, number);
+    expect((await loadHome(db, day(12))).chapter).toMatchObject({
+      isReplay: true, lesson: { id: 'ps-023-01' }, progress: { done: 8, total: 8 },
+    });
   });
 
   test('다시 학습해도 말씀과 함께한 날이 늘어난다', async () => {
@@ -112,5 +116,5 @@ test('초기화하면 학습 기록을 모두 지우고 프로필, 앱 상태, �
     expect([name, (await all(`SELECT * FROM main.${String(name)}`)).length]).toEqual([name, kept.includes(String(name)) ? 1 : 0]);
   }
   expect(await loadProfile(db)).toEqual(profile);
-  expect(await loadHome(db, day(12))).toMatchObject({ learningDays: 0, dueCount: 0, todayLesson: { id: GENESIS } });
+  expect(await loadHome(db, day(12))).toMatchObject({ learningDays: 0, dueCount: 0, chapter: { isReplay: false, lesson: { id: 'ps-023-01' } } });
 });

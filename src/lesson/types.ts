@@ -78,6 +78,8 @@ export interface TodayVerse {
   koreanText: string | null;
   /** 영어와 개역한글이 어긋날 때의 설명 */
   koNote: string | null;
+  /** 완독 레슨에서, 아직 마치지 않은 레슨이 있어 excerptKo가 내 번역이 아닌 절 */
+  isModel?: boolean;
 }
 
 /** 배울 표현 하나 */
@@ -108,6 +110,11 @@ export interface WriteBlank {
   lexemeId: number | null;
 }
 
+/** 이 화면을 마치면 레슨의 몇 번째 부분까지 마친 것인가(1부터). 나갔다 들어오면 그다음부터 한다. */
+interface Checkpoint {
+  endsPart?: number;
+}
+
 /** 화면 한 장. 단계를 순서대로 펼친 것이다. past_verse, reread, today_verse는 앱이 앞뒤에 붙인다. */
 export type LessonPage =
   /** 지난 구절 떠올리기. lessonId는 그 구절을 배운 레슨이다. */
@@ -130,7 +137,11 @@ export type LessonPage =
   | ({ kind: 'grammar_note'; pattern: string; explanationKo: string; pointsKo: string[] } & VersePart)
   | ({ kind: 'grammar'; pattern: string; promptKo: string; question: string; noteKo: string } & Choices)
   // 쓰기 (장 레슨)
-  | ({ kind: 'write'; excerptKo: string; blanks: WriteBlank[]; distractors: string[] } & VersePart)
+  | ({ kind: 'write'; excerptKo: string; blanks: WriteBlank[]; distractors: string[] } & VersePart & Checkpoint)
+  // 완독 레슨. 가운데에 절마다 write가 들어간다.
+  | ({ kind: 'read_chapter'; verses: VersePart[] } & Checkpoint)
+  /** isModel이면 translation은 내 번역이 아니라 모범 번역이다. */
+  | ({ kind: 'compare'; translation: string; isModel: boolean } & VersePart & Checkpoint)
   // 새기기
   | ({ kind: 'recall'; excerptKo: string } & VersePart)
   // 써 보기
@@ -140,7 +151,8 @@ export type LessonPage =
   | { kind: 'transfer_check'; lexemeId: number; text: string; answerTokens: string[] }
   | { kind: 'speak'; text: string }
   // 마무리
-  | { kind: 'today_verse'; verses: TodayVerse[] };
+  /** 완독 레슨에서는 장의 모든 절이다. chapterTitle은 그때의 제목 */
+  | { kind: 'today_verse'; verses: TodayVerse[]; chapterTitle?: string };
 
 export interface Lesson {
   id: string;

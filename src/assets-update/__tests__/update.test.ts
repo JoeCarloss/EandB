@@ -179,7 +179,7 @@ test('새 버전을 받으면 다음 실행부터 쓰고, 학습 기록은 그�
     expect(await activeVersion(db)).toBe('2');
     expect(await userData(db)).toEqual(before);
     const home = await loadHome(db, new Date(2027, 0, 11, 9));
-    expect(home).toMatchObject({ learningDays: 1, dueCount: 2, todayLesson: { id: LAST_LESSON } });
+    expect(home).toMatchObject({ learningDays: 1, dueCount: 2, shortVerse: { isReplay: false, lesson: { id: LAST_LESSON } } });
     expect((await loadDueCards(db, '2027-01-11')).map((card) => card.lemma)).toEqual(['in the beginning', 'create']);
   });
   expect(updateFiles()).toEqual(['content-v2.db']);
@@ -220,7 +220,7 @@ test('배운 표현이 폐기되어도 새 콘텐츠를 설치하고, 복습에�
     expect(await db.getAllAsync('SELECT lesson_id, status FROM lesson_progress', [])).toEqual([
       { lesson_id: LAST_LESSON, status: 'completed' },
     ]);
-    expect(await loadHome(db, DAY1)).toMatchObject({ learningDays: 1, todayLesson: { id: LESSON }, replayLesson: null });
+    expect(await loadHome(db, DAY1)).toMatchObject({ learningDays: 1, shortVerse: { isReplay: false, lesson: { id: LESSON } } });
     expect((await loadWords(db)).map((word) => word.lemma)).toEqual(['earth']);
   });
 });

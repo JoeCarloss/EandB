@@ -13,12 +13,12 @@ const MAX_TRANSFER_STEPS = 2;
 /** 문법 문제의 오답. 읽을 양이 많아 3지선다로 한다. */
 const MIN_WRONG_GRAMMAR_CHOICES = 2;
 const WRITE_BLANKS = 2;
-const MIN_WRITE_DISTRACTORS = 2;
+export const MIN_WRITE_DISTRACTORS = 2;
 
 const stepsOf = <T extends Step['type']>(source: LessonSource, type: T) =>
   source.steps.filter((step): step is Extract<Step, { type: T }> => step.type === type);
 
-const hasDuplicate = (items: string[]) => new Set(items.map((item) => item.toLowerCase())).size < items.length;
+export const hasDuplicate = (items: string[]) => new Set(items.map((item) => item.toLowerCase())).size < items.length;
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 
 /** 공백과 문장부호를 뺀 한국어. 글자와 숫자만 남긴다. */

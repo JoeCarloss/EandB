@@ -7,6 +7,10 @@ export function formatReference(verseId: string): string {
   return `${BOOK_NAMES[book] ?? book} ${chapter}:${verse}`;
 }
 
+/** 목록에 적을 레슨의 구절 위치. 장 전체를 다시 보는 완독 레슨은 구절이 없어 장 이름을 적는다. */
+export const describeLesson = ({ verseId, isPartial, pathTitle }: { verseId: string | null; isPartial: boolean; pathTitle: string }) =>
+  verseId === null ? `${pathTitle} 전체` : formatReference(verseId) + (isPartial ? ' 일부' : '');
+
 /** 본문 옆에 표시할 번역본 이름 */
 const TRANSLATION_NAMES: Record<string, string> = { engbsb: 'BSB', engwebp: 'WEB', korrv: '개역한글' };
 

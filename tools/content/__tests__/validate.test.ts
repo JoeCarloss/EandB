@@ -12,7 +12,7 @@ const CONTENT = join(__dirname, '../../../content');
 const read = <T>(path: string): T => JSON.parse(readFileSync(join(CONTENT, path), 'utf8')) as T;
 const genesis = () => read<LessonSource>('lessons/gen-001-01.json');
 const matthew = () => read<LessonSource>('lessons/matt-005-13.json');
-const PSALM = [1, 2, 3, 4, 5, 6, 7].map((number) => `ps-023-0${number}`);
+const PSALM = [1, 2, 3, 4, 5, 6, 7, 8].map((number) => `ps-023-0${number}`);
 const psalm = () => PSALM.map((id) => read<LessonSource>(`lessons/${id}.json`));
 const paths = read<Reference['paths']>('paths.json');
 const reference: Reference = {
@@ -59,6 +59,7 @@ describe('장 레슨', () => {
   const grammar = (lesson: LessonSource) => payload(lesson, 'grammar');
   const write = (lesson: LessonSource) => payload(lesson, 'write');
   const verse = (lesson: LessonSource) => lesson.verses[0]!;
+  const words = (lesson: LessonSource) => payload(lesson, 'complete').words;
 
   test.each<[string, number, Break, RegExp]>([
     // 장의 구성
@@ -99,10 +100,32 @@ describe('장 레슨', () => {
   });
 
   test('마지막 절까지 배우지 않으면 실패한다', () => {
-    const lessons = psalm().slice(0, 6);
-    expect(validateLessons(lessons, { ...reference, paths })).toEqual([
+    const lessons = psalm().filter(({ lesson }) => lesson.seq !== 7);
+    expect(validateLessons(lessons, { ...reference, paths })).toContain(
       '장 "ps-023": Ps.23.6의 0번 단어부터 배우는 레슨이 없음',
+    );
+  });
+
+  test.each<[string, Break, RegExp]>([
+    ['한 절의 단어가 없음', (l) => { words(l).pop(); }, /ps-023-08: 쓸 단어가 절마다 하나가 아님/],
+    ['한 절에 단어가 둘', (l) => { words(l).push(words(l)[5]!); }, /쓸 단어가 절마다 하나가 아님/],
+    ['절의 순서가 바뀜', (l) => { words(l).reverse(); }, /쓸 단어가 절마다 하나가 아님/],
+    ['장에 없는 절', (l) => { words(l)[5]!.verse_id = 'Ps.23.7'; }, /쓸 단어가 절마다 하나가 아님/],
+    ['빈칸이 절 밖', (l) => { words(l)[0]!.blank = 9; }, /Ps\.23\.1: 빈칸 9이 절 안에 있지 않음/],
+    ['오답 단어가 1개', (l) => { words(l)[0]!.distractors.pop(); }, /Ps\.23\.1: 오답 단어가 1개임/],
+    ['오답 단어가 답과 같음', (l) => { words(l)[0]!.distractors[0] = 'Shepherd'; }, /Ps\.23\.1: 고르기에 나올 단어가 겹침/],
+    ['다른 단계가 있음', (l) => { l.steps.push({ type: 'recall', payload: { verse_id: 'Ps.23.1' } }); }, /단계는 complete 하나여야 함/],
+    ['구절을 다시 적음', (l) => { l.verses.push(psalm()[0]!.verses[0]!); }, /비워 두어야 함/],
+    ['마지막 레슨이 아님', (l) => { l.lesson.seq = 0; }, /완독 레슨이 마지막에 하나 있어야 함 \(현재 1개\)/],
+  ])('완독 레슨: %s', (_, breakIt, expected) => {
+    expect(psalmErrorsAfter(8, breakIt).join('\n')).toMatch(expected);
+  });
+
+  test('장에 완독 레슨이 없거나, 짧은 말씀에 완독 단계가 있으면 실패한다', () => {
+    expect(validateLessons(psalm().slice(0, 7), { ...reference, paths })).toEqual([
+      '장 "ps-023": 완독 레슨이 마지막에 하나 있어야 함 (현재 0개)',
     ]);
+    expect(errorsAfter(genesis, (l) => { l.steps = psalm()[7]!.steps; }).join()).toMatch(/장 레슨에만 쓸 수 있음/);
   });
 
   test('짧은 말씀 레슨은 절을 나누거나 장 레슨의 단계를 쓸 수 없다', () => {

@@ -3,27 +3,33 @@ import { useCallback } from 'react';
 import { Pressable, SectionList, StyleSheet, Text } from 'react-native';
 
 import { useDatabase } from '../src/db/DatabaseProvider';
-import { findNextLesson, loadLessons, type LessonListItem } from '../src/db/overview';
+import { findNextLesson, loadLessons, progressOf, type LessonListItem } from '../src/db/overview';
 import { gradeName } from '../src/db/profile';
-import { formatReference } from '../src/lesson/verse-reference';
+import { describeLesson } from '../src/lesson/verse-reference';
 import { ErrorView } from '../src/ui/ErrorView';
 import { Screen } from '../src/ui/Screen';
 import { colors } from '../src/ui/theme';
 import { useScreenData } from '../src/ui/use-screen-data';
 
-/** 레슨의 순서를 지키면서 주제별로 묶는다. */
+/** 장은 마친 레슨 수를, 짧은 말씀은 주제를 적는다. */
+function titleOf({ pathId, pathKind, pathTitle }: LessonListItem, lessons: LessonListItem[]): string {
+  if (pathKind === 'topic') return `짧은 말씀 · ${pathTitle}`;
+  const { done, total } = progressOf(lessons, pathId);
+  return `${pathTitle} · ${total}개 중 ${done}개 마침`;
+}
+
+/** 레슨의 순서를 지키면서 장과 주제별로 묶는다. */
 function groupByPath(lessons: LessonListItem[]) {
   const sections = new Map<string, { title: string; data: LessonListItem[] }>();
   for (const lesson of lessons) {
-    const section = sections.get(lesson.pathId) ?? { title: lesson.pathTitle, data: [] };
+    const section = sections.get(lesson.pathId) ?? { title: titleOf(lesson, lessons), data: [] };
     section.data.push(lesson);
     sections.set(lesson.pathId, section);
   }
   return [...sections.values()];
 }
 
-const describe = ({ verseId, isPartial, level }: LessonListItem) =>
-  `${formatReference(verseId)}${isPartial ? ' 일부' : ''} · ${gradeName(level)}`;
+const describe = (lesson: LessonListItem) => `${describeLesson(lesson)} · ${gradeName(lesson.level)}`;
 
 /** S3 경로. 잠긴 레슨은 없다. */
 export default function PathScreen() {

@@ -116,7 +116,7 @@ describe('빌드', () => {
     const verse = loadLesson().verses[0]!;
     expect(query("SELECT key, value FROM meta WHERE key <> 'unapproved' ORDER BY key")).toEqual([
       { key: 'kg_version', value: '1' },
-      { key: 'schema_version', value: '5' },
+      { key: 'schema_version', value: '6' },
     ]);
     expect(query("SELECT translation_id, text, tokens_json FROM verse_text WHERE verse_id = 'Gen.1.1'")).toEqual([
       { translation_id: 'engwebp', text: verse.text, tokens_json: JSON.stringify(verse.tokens) },

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../src/db/DatabaseProvider';
-import { findNextLesson, loadLessons } from '../src/db/overview';
+import { loadLessons, suggestLessons } from '../src/db/overview';
 import { loadProfile } from '../src/db/profile';
 import { loadDueCards, REVIEW_SESSION_SIZE, type ReviewCard } from '../src/db/review';
 import { toLocalDate } from '../src/domain/local-date';
@@ -27,11 +27,12 @@ export default function ReviewScreen() {
         goHome();
         return;
       }
-      const lesson = findNextLesson(await loadLessons(db));
+      // 홈의 버튼이 가리키는 레슨으로 이어진다.
+      const { chapter } = suggestLessons(await loadLessons(db));
       const profile = await loadProfile(db);
       setSession({
         cards: due.slice(0, REVIEW_SESSION_SIZE),
-        lessonId: lesson?.id ?? null,
+        lessonId: chapter && !chapter.isReplay ? chapter.lesson.id : null,
         silentMode: profile?.silentMode ?? false,
       });
     };

@@ -2,7 +2,7 @@ import { buildGraph, type LexemeGraph } from './lexeme-graph.ts';
 import type { Chunk, ContentMeta, LessonSource, Lexeme, PathEntry, SourceTexts, Verse } from './types.ts';
 import { validateChapters } from './validate-chapters.ts';
 import { validateSteps } from './validate-steps.ts';
-import { chapterOf, rangeOf } from './verse-range.ts';
+import { chapterOf, isCompletion, rangeOf } from './verse-range.ts';
 
 const VERSE_ID = /^[1-3]?[A-Za-z]+\.\d+\.\d+$/;
 const LEMMA_KEYS = ['lemma', 'target_lemma'];
@@ -181,6 +181,18 @@ function validateReviewCards(source: LessonSource, all: LessonSource[]): string[
     .map((lemma) => `표현 "${lemma}"에 복습에 쓸 warmup 카드가 없음`);
 }
 
+/** 완독 레슨에는 새로 배우는 것이 없다. 절마다 쓸 단어는 validate-chapters.ts가 앞 레슨과 함께 검사한다. */
+function validateCompletion(source: LessonSource, isChapter: boolean): string[] {
+  const { verses, lexemes, relations, chunks, usage_examples: examples, steps } = source;
+  return [
+    ...(isChapter ? [] : ['완독(complete) 단계는 장 레슨에만 쓸 수 있음']),
+    ...(steps.length === 1 ? [] : ['완독 레슨의 단계는 complete 하나여야 함']),
+    ...([verses, lexemes, relations, chunks, examples].every((items) => items.length === 0)
+      ? []
+      : ['완독 레슨에 구절이나 표현을 적음. 앞 레슨의 것을 쓰므로 비워 두어야 함']),
+  ];
+}
+
 /** 레슨 하나를 검사한다. */
 function validateLesson(
   source: LessonSource,
@@ -194,9 +206,12 @@ function validateLesson(
   if (!reference.paths.some((path) => path.id === lesson.path_id)) {
     errors.push(`주제 "${lesson.path_id}"가 paths.json에 없음`);
   }
+  const isChapter = chapterOf(source, reference.paths) !== undefined;
+  if (isCompletion(source)) {
+    return [...errors, ...validateCompletion(source, isChapter)].map((message) => `${lesson.id}: ${message}`);
+  }
   // 레슨 하나는 절 하나를 배운다. 나눠 배우는 것은 장 레슨만 할 수 있다.
   if (source.verses.length !== 1) errors.push(`구절이 ${source.verses.length}개임 (1개여야 함)`);
-  const isChapter = chapterOf(source, reference.paths) !== undefined;
   if (!isChapter && source.verses.some((verse) => verse.range)) errors.push('짧은 말씀 레슨은 절을 나눌 수 없음');
   for (const { text, level } of source.usage_examples) {
     if (level !== undefined && !LEVELS.includes(level)) errors.push(`예문 "${text}"의 등급 ${level}이 1~3이 아님`);
