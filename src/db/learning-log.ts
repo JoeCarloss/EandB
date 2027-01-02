@@ -13,7 +13,7 @@ interface StateRow {
   wrong_count: number;
 }
 
-async function loadState(db: Db, lexemeId: number): Promise<LexemeState | undefined> {
+export async function loadState(db: Db, lexemeId: number): Promise<LexemeState | undefined> {
   const row = await db.getFirstAsync<StateRow>(
     `SELECT status, box, due_date, correct_count, wrong_count
      FROM user_lexeme_state WHERE lexeme_id = ?`,
@@ -29,11 +29,16 @@ async function loadState(db: Db, lexemeId: number): Promise<LexemeState | undefi
   };
 }
 
-async function saveState(db: Db, lexemeId: number, state: LexemeState, seenAt: string) {
+/** seenAt은 답한 때. 생략하면 전의 값을 유지한다. */
+export async function saveState(db: Db, lexemeId: number, state: LexemeState, seenAt: string | null = null) {
   await db.runAsync(
-    `INSERT OR REPLACE INTO user_lexeme_state
+    `INSERT INTO user_lexeme_state
        (lexeme_id, status, box, due_date, correct_count, wrong_count, last_seen_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (lexeme_id) DO UPDATE SET
+       status = excluded.status, box = excluded.box, due_date = excluded.due_date,
+       correct_count = excluded.correct_count, wrong_count = excluded.wrong_count,
+       last_seen_at = COALESCE(excluded.last_seen_at, last_seen_at)`,
     [lexemeId, state.status, state.box, state.dueDate, state.correctCount, state.wrongCount, seenAt],
   );
 }

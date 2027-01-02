@@ -1,13 +1,14 @@
 /** @jest-environment node */
 import { DatabaseSync } from 'node:sqlite';
 
-import { findNextLesson, loadHome, loadLearningWords, loadLessons } from '../overview';
+import { findNextLesson, loadHome, loadLessons } from '../overview';
 import { gradeName, loadProfile, saveProfile } from '../profile';
 import { completeLesson, recordLessonAnswers, type LexemeAnswer } from '../progress';
 import { completeReview, loadDueCards, recordReviewAnswer } from '../review';
 import { loadSources } from '../sources';
 import { openTestDb } from '../test-support/open-test-db';
 import type { Db } from '../types';
+import { loadWords } from '../words';
 
 const LESSON = 'gen-001-01';
 const day = (date: number, hour = 9) => new Date(2027, 0, date, hour);
@@ -131,10 +132,11 @@ test('레벨과 레슨 등급은 같은 이름을 쓴다', () => {
   expect([1, 2, 3].map(gradeName)).toEqual(['초급', '중급', '상급']);
 });
 
-test('학습 중인 단어와 다음 복습일을 보여준다', async () => {
+test('배운 단어와 상태, 다음 복습일을 보여준다', async () => {
   await learn([{ lexemeId: 1, result: 'correct' }, { lexemeId: 2, result: 'skipped_known' }], day(10));
-  expect(await loadLearningWords(db)).toEqual([
-    { lexemeId: 1, lemma: 'in the beginning', koMeaning: '처음에, 초기에', dueDate: '2027-01-11' },
+  expect(await loadWords(db)).toMatchObject([
+    { lexemeId: 1, lemma: 'in the beginning', koMeaning: '처음에, 초기에', status: 'learning', dueDate: '2027-01-11' },
+    { lexemeId: 2, status: 'known_claimed' },
   ]);
 });
 

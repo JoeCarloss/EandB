@@ -1,4 +1,4 @@
-import { toLocalDate, type LocalDate } from '../domain/local-date';
+import { toLocalDate } from '../domain/local-date';
 import { countDays } from './learning-log';
 import { loadDueCards } from './review';
 import type { Db } from './types';
@@ -14,6 +14,8 @@ export interface LessonListItem {
   /** 레슨 등급. 1 초급 | 2 중급 | 3 상급 */
   level: number;
   isCompleted: boolean;
+  /** 마지막으로 마친 때 */
+  completedAt: string | null;
 }
 
 /** S3 경로: 모든 레슨을 주제의 순서, 주제 안의 순서대로 */
@@ -21,7 +23,8 @@ export async function loadLessons(db: Db): Promise<LessonListItem[]> {
   const rows = await db.getAllAsync<Omit<LessonListItem, 'isCompleted'> & { isCompleted: number }>(
     `SELECT l.id, l.title_ko AS titleKo, l.est_seconds AS estSeconds,
             lv.verse_id AS verseId, l.path_id AS pathId, h.title_ko AS pathTitle, l.level,
-            COALESCE(p.status = 'completed', 0) AS isCompleted
+            COALESCE(p.status = 'completed', 0) AS isCompleted,
+            p.completed_at AS completedAt
      FROM content.lesson l
      JOIN content.lesson_verse lv
        ON lv.lesson_id = l.id
@@ -38,37 +41,32 @@ export async function loadLessons(db: Db): Promise<LessonListItem[]> {
 export const findNextLesson = (lessons: LessonListItem[]): LessonListItem | null =>
   lessons.find((lesson) => !lesson.isCompleted) ?? null;
 
+/** 마친 지 가장 오래된 레슨. 모든 레슨을 마친 뒤에 권한다. */
+export const findOldestLesson = (lessons: LessonListItem[]): LessonListItem | null =>
+  lessons.reduce<LessonListItem | null>(
+    (oldest, lesson) => (!oldest || lesson.completedAt! < oldest.completedAt! ? lesson : oldest),
+    null,
+  );
+
 export interface HomeSummary {
   /** 말씀과 함께한 날의 수 */
   learningDays: number;
   dueCount: number;
+  /** 모두 마쳤으면 null */
   todayLesson: LessonListItem | null;
+  /** 모두 마쳤을 때 다시 권할 레슨 */
+  replayLesson: LessonListItem | null;
 }
 
 /** S2 홈 */
 export async function loadHome(db: Db, now: Date): Promise<HomeSummary> {
   const today = toLocalDate(now);
+  const lessons = await loadLessons(db);
+  const todayLesson = findNextLesson(lessons);
   return {
     learningDays: await countDays(db),
     dueCount: (await loadDueCards(db, today)).length,
-    todayLesson: findNextLesson(await loadLessons(db)),
+    todayLesson,
+    replayLesson: todayLesson ? null : findOldestLesson(lessons),
   };
-}
-
-export interface LearningWord {
-  lexemeId: number;
-  lemma: string;
-  koMeaning: string;
-  dueDate: LocalDate;
-}
-
-/** S7의 학습 단어 목록. 학습 중인 표현만 보여준다. */
-export function loadLearningWords(db: Db): Promise<LearningWord[]> {
-  return db.getAllAsync<LearningWord>(
-    `SELECT l.id AS lexemeId, l.lemma, l.ko_meaning AS koMeaning, s.due_date AS dueDate
-     FROM user_lexeme_state s JOIN content.lexeme l ON l.id = s.lexeme_id
-     WHERE s.status = 'learning' AND l.deprecated = 0
-     ORDER BY s.due_date, l.id`,
-    [],
-  );
 }

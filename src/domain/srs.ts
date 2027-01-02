@@ -68,6 +68,12 @@ export function claimKnown(state: LexemeState | undefined, today: LocalDate): Le
   return current.status === 'mastered' ? current : { ...current, status: 'known_claimed' };
 }
 
+/** 이미 아는 표현이나 익힌 표현을 다시 학습한다. 맞힌 횟수와 틀린 횟수는 유지한다. */
+export function relearn(state: LexemeState, today: LocalDate): LexemeState {
+  if (state.status === 'learning') return state;
+  return { ...state, status: 'learning', box: 1, dueDate: addDays(today, INTERVAL_DAYS[1]) };
+}
+
 /** 오늘 복습할 표현인가. 며칠 밀린 것도 포함한다. */
 export function isDue(state: LexemeState, today: LocalDate): boolean {
   return state.status === 'learning' && state.dueDate <= today;

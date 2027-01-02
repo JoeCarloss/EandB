@@ -12,6 +12,30 @@ export interface LessonFlow {
   finale: LessonPage | null;
 }
 
+/** 화면이 속한 단계. 레슨 원본의 다섯 단계와 앱이 덧붙이는 세 가지가 있다. */
+export type LessonStep =
+  | 'past_verse' | 'decode' | 'warmup' | 'assemble' | 'recall' | 'transfer' | 'retry' | 'today_verse';
+
+const STEP_OF: Record<LessonPage['kind'], LessonStep> = {
+  past_verse: 'past_verse',
+  decode: 'decode',
+  phrases: 'decode',
+  warmup: 'warmup',
+  warmup_word: 'warmup',
+  find_in_verse: 'warmup',
+  translate_ko: 'assemble',
+  recall: 'recall',
+  example: 'transfer',
+  situation: 'transfer',
+  usage: 'transfer',
+  transfer_check: 'transfer',
+  speak: 'transfer',
+  today_verse: 'today_verse',
+};
+
+export const stepOf = ({ page, isRetry }: Pick<LessonFlow, 'page' | 'isRetry'>): LessonStep =>
+  isRetry ? 'retry' : STEP_OF[page.kind];
+
 /** "소리 없이 학습"이면 소리 내어 말하기를 뺀다. */
 export const pagesFor = (pages: LessonPage[], silentMode: boolean): LessonPage[] =>
   silentMode ? pages.filter((page) => page.kind !== 'speak') : pages;

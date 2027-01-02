@@ -2,7 +2,7 @@ import {
   applyLessonAnswer,
   applyReviewAnswer,
   claimKnown,
-  isDue,
+  isDue, relearn,
   type Box,
   type LexemeState,
 } from '../srs';
@@ -96,4 +96,15 @@ test.each([
   ['known_claimed', state({ status: 'known_claimed' }), false],
 ])('복습 대상인가: %s', (_name, target, expected) => {
   expect(isDue(target, TODAY)).toBe(expected);
+});
+
+test.each(['mastered', 'known_claimed'] as const)('다시 학습하기: %s는 박스 1, 다음 날 만기로 돌아간다', (status) => {
+  expect(relearn(state({ status, box: 5, correctCount: 7, wrongCount: 2 }), TODAY)).toEqual(
+    state({ status: 'learning', box: 1, dueDate: TOMORROW, correctCount: 7, wrongCount: 2 }),
+  );
+});
+
+test('다시 학습하기: 학습 중인 표현은 그대로 둔다', () => {
+  const learning = state({ box: 3, dueDate: '2027-09-09' });
+  expect(relearn(learning, TODAY)).toEqual(learning);
 });

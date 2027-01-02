@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useDatabase } from '../src/db/DatabaseProvider';
 import { LEVELS, loadProfile, saveProfile, type Profile } from '../src/db/profile';
+import { resetLearning } from '../src/db/reset';
 import { DEFAULT_REMINDER_TIME, type ReminderTime } from '../src/domain/reminder-time';
 import { disableReminder, enableReminder, isReminderAllowed } from '../src/notifications/reminder';
 import { Button } from '../src/ui/Button';
@@ -58,6 +59,17 @@ export default function SettingsScreen() {
   };
   const run = (task: Promise<void>) => void task.catch(setSaveError);
 
+  const confirmReset = () =>
+    Alert.alert(
+      '학습 기록을 지울까요?',
+      '배운 단어, 마친 레슨, 말씀과 함께한 날, 나의 말씀 모음이 모두 지워지고 되돌릴 수 없어요. 레벨과 알림은 그대로 남아요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '지우기', style: 'destructive', onPress: () => run(resetLearning(db).then(() => Alert.alert('학습 기록을 지웠어요.'))) },
+      ],
+      { cancelable: true },
+    );
+
   // 켜 두었더라도 기기 설정에서 알림을 막으면 오지 않으므로 알려준다.
   const isBlocked = !allowed && (wasDenied || profile.reminderTime !== null);
   return (
@@ -97,6 +109,7 @@ export default function SettingsScreen() {
         <Button label="학습 단어 목록" variant="secondary" onPress={() => router.push('/words')} />
         <Text style={styles.heading}>앱 정보</Text>
         <Button label="출처와 이용 조건" variant="secondary" onPress={() => router.push('/sources')} />
+        <Button label="학습 기록 초기화" variant="text" onPress={confirmReset} />
       </ScrollView>
     </Screen>
   );

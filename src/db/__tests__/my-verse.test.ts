@@ -121,7 +121,7 @@ describe('지난 구절', () => {
 
 test('M5c-2의 기록에서 올라와도 학습 기록이 남고 모음은 비어 있다', async () => {
   await complete(GENESIS, day(10));
-  await db.execAsync('DROP TABLE my_verse; PRAGMA user_version = 3;');
+  await db.execAsync('DROP TABLE lesson_event; DROP TABLE my_verse; PRAGMA user_version = 3;');
   const before = await db.getAllAsync('SELECT * FROM lesson_progress', []);
   await migrateUserDb(db);
   expect(await db.getAllAsync('SELECT * FROM lesson_progress', [])).toEqual(before);

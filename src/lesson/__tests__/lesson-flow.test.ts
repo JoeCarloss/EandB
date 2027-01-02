@@ -1,4 +1,4 @@
-import { advance, flowProgress, markWrong, pagesFor, startFlow, type LessonFlow } from '../lesson-flow';
+import { advance, flowProgress, markWrong, pagesFor, startFlow, stepOf, type LessonFlow } from '../lesson-flow';
 import type { LessonPage } from '../types';
 
 const warmup = (lexemeId: number): LessonPage => ({
@@ -49,6 +49,14 @@ test('"소리 없이 학습"이면 소리 내어 말하기를 내지 않는다',
   const speak: LessonPage = { kind: 'speak', text: 'a' };
   expect(pagesFor([warmup(1), speak], true)).toEqual([warmup(1)]);
   expect(pagesFor([warmup(1), speak], false)).toEqual([warmup(1), speak]);
+});
+
+test('화면이 속한 단계를 알려주고, 다시 풀 때는 retry다', () => {
+  const flow = startFlow([warmup(1)], finale);
+  expect(stepOf(flow)).toBe('warmup');
+  const retry = advance(markWrong(flow))!;
+  expect(stepOf(retry)).toBe('retry');
+  expect(stepOf(advance(retry)!)).toBe('today_verse');
 });
 
 test('같은 상태에서 두 번 넘겨도 한 화면만 넘어간다', () => {

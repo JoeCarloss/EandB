@@ -18,6 +18,7 @@ import { loadDueCards } from '../../db/review';
 import { wrap } from '../../db/test-support/open-test-db';
 import type { Db } from '../../db/types';
 import { migrateUserDb } from '../../db/user-schema';
+import { loadWords } from '../../db/words';
 import type { ContentFiles } from '../content-files';
 import { attachContent, loadInstalledContent } from '../installed-content';
 import { compareVersions, isUsable, parseManifest } from '../manifest';
@@ -215,6 +216,12 @@ test('배운 표현이 폐기되어도 새 콘텐츠를 설치하고, 복습에�
     expect(await activeVersion(db)).toBe('3');
     expect(await userData(db)).toEqual(before);
     expect((await loadDueCards(db, '2027-01-11')).map((card) => card.lemma)).toEqual(['earth']);
+    // 없어진 레슨의 완료 기록은 남고, 오늘의 레슨은 새 목록에서 다시 고른다.
+    expect(await db.getAllAsync('SELECT lesson_id, status FROM lesson_progress', [])).toEqual([
+      { lesson_id: LAST_LESSON, status: 'completed' },
+    ]);
+    expect(await loadHome(db, DAY1)).toMatchObject({ learningDays: 1, todayLesson: { id: LESSON }, replayLesson: null });
+    expect((await loadWords(db)).map((word) => word.lemma)).toEqual(['earth']);
   });
 });
 

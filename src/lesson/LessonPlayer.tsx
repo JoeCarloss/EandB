@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { logLessonEvent, type LessonEvent } from '../db/lesson-event';
 import { markVerseShown } from '../db/my-verse';
 import {
   completeLesson,
@@ -12,7 +14,7 @@ import {
 } from '../db/progress';
 import type { Db } from '../db/types';
 import { lessonScore } from '../domain/score';
-import { advance, flowProgress, markWrong, pagesFor, startFlow } from './lesson-flow';
+import { advance, flowProgress, markWrong, pagesFor, startFlow, stepOf } from './lesson-flow';
 import { LessonComplete } from './LessonComplete';
 import {
   DecodePage,
@@ -31,19 +33,11 @@ import {
   WarmupWordPage,
 } from './pages';
 import { SessionHeader } from './SessionHeader';
-import type { Lesson, LessonPage } from './types';
+import type { Lesson } from './types';
 import { useExitConfirm, useWriteQueue } from './use-session';
 
-/** 답을 받는 화면이 어느 단계에 속하는지. 여기에 없는 화면은 채점하지 않고 기록도 남기지 않는다. */
-const STEP_OF: Partial<Record<LessonPage['kind'], AnswerRecord['stepType']>> = {
-  warmup: 'warmup',
-  warmup_word: 'warmup',
-  find_in_verse: 'warmup',
-  translate_ko: 'assemble',
-  situation: 'transfer',
-  usage: 'transfer',
-  transfer_check: 'transfer',
-};
+/** 채점하는 단계. 다른 단계의 화면은 답을 받지 않는다. */
+const GRADED_STEPS: AnswerRecord['stepType'][] = ['warmup', 'assemble', 'transfer', 'retry'];
 
 interface Props {
   db: Db;
@@ -64,16 +58,32 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   const pageShownAt = useRef(0);
   const finishing = useRef(false);
   const enqueue = useWriteQueue(onError);
+  const [sessionId] = useState(randomUUID);
+  const step = stepOf(flow);
+  const logEvent = useCallback(
+    (event: LessonEvent['event'], at: LessonEvent['step']) => {
+      const now = new Date();
+      enqueue(() => logLessonEvent(db, { lessonId: lesson.id, sessionId, event, step: at }, now));
+    },
+    [db, lesson.id, sessionId, enqueue],
+  );
+  const exit = useCallback(() => {
+    logEvent('exited', step);
+    onExit();
+  }, [logEvent, step, onExit]);
   const requestExit = useExitConfirm({
     title: '레슨을 그만할까요?',
     message: '다음에는 처음부터 다시 시작해요.',
     needsConfirm: summary === null,
-    onExit,
+    onExit: summary === null ? exit : onExit,
   });
 
   useEffect(() => {
     enqueue(() => startLesson(db, lesson.id));
-  }, [db, lesson.id, enqueue]);
+    logEvent('started', null);
+  }, [db, lesson.id, enqueue, logEvent]);
+
+  useEffect(() => logEvent('step', step), [logEvent, step]);
 
   useEffect(() => {
     pageShownAt.current = Date.now();
@@ -84,7 +94,7 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   const { page, isRetry, done } = flow;
 
   const handleAnswer = (isCorrect: boolean | null, answers: LexemeAnswer[]) => {
-    const stepType = isRetry ? 'retry' : STEP_OF[page.kind];
+    const stepType = GRADED_STEPS.find((graded) => graded === step);
     if (!stepType) throw new Error(`${page.kind}는 답을 받는 화면이 아님`);
     if (isCorrect !== null && !isRetry) results.current.push(isCorrect);
     if (isCorrect === false) setFlow(markWrong(flow));
@@ -102,14 +112,16 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
     }
     if (finishing.current) return; // 마지막 버튼을 두 번 눌러도 한 번만 완료한다
     finishing.current = true;
+    const now = new Date();
     // 번역을 맞히지 못한 구절은 화면에 보여준 모범 번역을 저장한다.
     const verses = lesson.todayVerse.verses.map(({ id, excerptKo }) => ({
       verseId: id,
       translationKo: translations[id] ?? excerptKo,
     }));
     enqueue(async () => {
-      setSummary(await completeLesson(db, lesson.id, lessonScore(results.current), verses, new Date()));
+      setSummary(await completeLesson(db, lesson.id, lessonScore(results.current), verses, now));
     });
+    logEvent('completed', null);
   };
 
   const actions = { isRetry, onAnswer: handleAnswer, onNext: handleNext };

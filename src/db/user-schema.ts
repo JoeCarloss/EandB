@@ -79,6 +79,17 @@ CREATE TABLE my_verse (
   PRIMARY KEY (lesson_id, verse_id)
 );
 `,
+  // 5: 완주 시간과 이탈한 단계를 보기 위한 기록. 추가 전용
+  `
+CREATE TABLE lesson_event (
+  id          INTEGER PRIMARY KEY,
+  lesson_id   TEXT NOT NULL,
+  session_id  TEXT NOT NULL,         -- 레슨을 한 번 여는 동안 같은 값
+  event       TEXT NOT NULL,         -- 'started' | 'step' | 'exited' | 'completed'
+  step_type   TEXT,
+  created_at  TEXT NOT NULL
+);
+`,
 ];
 
 /** 아직 적용하지 않은 변경만 순서대로 적용한다. 적용한 개수는 user_version에 남는다. */

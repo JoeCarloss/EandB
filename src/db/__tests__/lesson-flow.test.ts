@@ -200,7 +200,7 @@ test('이전 버전에서 올라와도 프로필과 기록이 남고, 소리 없
   const raw = new DatabaseSync(':memory:');
   const old = wrap(raw);
   await migrateUserDb(old);
-  raw.exec("DROP TABLE my_verse; ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
+  raw.exec("DROP TABLE lesson_event; DROP TABLE my_verse; ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
   raw.exec("INSERT INTO user_profile VALUES (1, 'devotion', 'beginner', '07:00', '2027-01-01')");
   raw.exec("INSERT INTO user_lexeme_state (lexeme_id, status, due_date) VALUES (1, 'learning', '2027-01-02')");
   await migrateUserDb(old);

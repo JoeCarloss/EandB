@@ -32,8 +32,8 @@ export default function HomeScreen() {
   if (!data) return <Screen>{null}</Screen>;
   if (!data.profile) return <Redirect href="/onboarding" />;
 
-  const { learningDays, dueCount, todayLesson } = data.home;
-  const openPath = () => router.push('/path');
+  const { learningDays, dueCount, todayLesson, replayLesson } = data.home;
+  const lesson = todayLesson ?? replayLesson;
   // 만기 복습이 있으면 복습을 먼저 하고, 복습이 끝나면 레슨으로 이어진다.
   const action = () => {
     if (dueCount > 0) {
@@ -42,12 +42,12 @@ export default function HomeScreen() {
         onPress: () => router.push('/review'),
       };
     }
-    if (todayLesson) {
-      return { label: '레슨 시작', onPress: () => router.push(`/lesson/${todayLesson.id}`) };
-    }
-    return { label: '지난 레슨 다시 보기', onPress: openPath };
+    return {
+      label: todayLesson ? '레슨 시작' : '레슨 다시 하기',
+      disabled: !lesson,
+      onPress: () => router.push(`/lesson/${lesson!.id}`),
+    };
   };
-  const hasNothingToDo = dueCount === 0 && !todayLesson;
 
   return (
     <Screen>
@@ -57,9 +57,13 @@ export default function HomeScreen() {
       </View>
       <View style={styles.body}>
         <View style={styles.lesson}>
-          <Text style={styles.caption}>오늘의 레슨</Text>
-          <Text style={styles.title}>{todayLesson?.titleKo ?? '모든 레슨을 마쳤어요'}</Text>
-          {todayLesson && <Text style={styles.caption}>{describe(todayLesson)}</Text>}
+          <Text style={styles.caption}>{todayLesson ? '오늘의 레슨' : '모든 레슨을 마쳤어요. 다시 만나 볼 말씀'}</Text>
+          {lesson && (
+            <>
+              <Text style={styles.title}>{lesson.titleKo}</Text>
+              <Text style={styles.caption}>{describe(lesson)}</Text>
+            </>
+          )}
         </View>
         <View style={styles.review}>
           <Text style={styles.reviewText}>
@@ -70,7 +74,7 @@ export default function HomeScreen() {
       <View style={styles.footer}>
         <Button {...action()} />
         <Button label="나의 말씀 모음" variant="secondary" onPress={() => router.push('/verses')} />
-        {!hasNothingToDo && <Button label="전체 경로 보기" variant="text" onPress={openPath} />}
+        <Button label="전체 경로 보기" variant="text" onPress={() => router.push('/path')} />
       </View>
     </Screen>
   );
