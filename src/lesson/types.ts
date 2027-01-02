@@ -80,8 +80,10 @@ interface VersePart {
   excerpt: LessonExcerpt;
 }
 
-/** 화면 한 장. 다섯 단계를 순서대로 펼친 것이다. today_verse는 앱이 마지막에 붙인다. */
+/** 화면 한 장. 다섯 단계를 순서대로 펼친 것이다. past_verse와 today_verse는 앱이 앞뒤에 붙인다. */
 export type LessonPage =
+  /** 지난 구절 떠올리기. lessonId는 그 구절을 배운 레슨이다. */
+  | ({ kind: 'past_verse'; lessonId: string; myTranslation: string } & VersePart)
   // 만나기
   | ({ kind: 'decode'; minListens: number } & VersePart)
   /** 이으면 구간의 원문과 같다. */
@@ -107,5 +109,5 @@ export interface Lesson {
   id: string;
   titleKo: string;
   pages: LessonPage[];
-  todayVerse: LessonPage;
+  todayVerse: Extract<LessonPage, { kind: 'today_verse' }>;
 }

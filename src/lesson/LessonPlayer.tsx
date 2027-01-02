@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { markVerseShown } from '../db/my-verse';
 import {
   completeLesson,
   recordLessonAnswers,
@@ -17,6 +18,7 @@ import {
   DecodePage,
   ExamplePage,
   FindInVersePage,
+  PastVersePage,
   PhrasesPage,
   RecallPage,
   SituationPage,
@@ -54,7 +56,7 @@ interface Props {
 /** S4 레슨 플레이어. 화면을 한 장씩 넘기고, 답을 받을 때마다 저장한다. 순서는 lesson-flow.ts가 정한다. */
 export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props) {
   const [flow, setFlow] = useState(() => startFlow(pagesFor(lesson.pages, silentMode), lesson.todayVerse));
-  // 구절마다 내가 완성한 번역. 레슨을 하는 동안만 보관한다.
+  // 구절마다 내가 완성한 번역. 레슨을 마칠 때 저장한다.
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   /** 처음 답만 넣는다. */
@@ -100,8 +102,13 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
     }
     if (finishing.current) return; // 마지막 버튼을 두 번 눌러도 한 번만 완료한다
     finishing.current = true;
+    // 번역을 맞히지 못한 구절은 화면에 보여준 모범 번역을 저장한다.
+    const verses = lesson.todayVerse.verses.map(({ id, excerptKo }) => ({
+      verseId: id,
+      translationKo: translations[id] ?? excerptKo,
+    }));
     enqueue(async () => {
-      setSummary(await completeLesson(db, lesson.id, lessonScore(results.current), new Date()));
+      setSummary(await completeLesson(db, lesson.id, lessonScore(results.current), verses, new Date()));
     });
   };
 
@@ -109,6 +116,14 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   const renderPage = () => {
     // key가 바뀌면 이전 문제의 선택 상태가 남지 않고 새로 시작한다.
     switch (page.kind) {
+      case 'past_verse': {
+        // 건너뛰어도 보여준 것으로 친다. 아니면 건너뛴 구절이 레슨마다 나온다.
+        const leave = () => {
+          enqueue(() => markVerseShown(db, page.lessonId, page.verseId, new Date()));
+          handleNext();
+        };
+        return <PastVersePage key={done} page={page} onNext={leave} />;
+      }
       case 'warmup':
         return <WarmupPage key={done} page={page} silentMode={silentMode} {...actions} />;
       case 'warmup_word':

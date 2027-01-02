@@ -1,6 +1,7 @@
 import { addDays, toLocalDate } from '../domain/local-date';
 import { applyLessonAnswer, claimKnown } from '../domain/srs';
-import { addActivity, appendLog, loadStreak, logAnswer, type LoggedAnswer } from './learning-log';
+import { addActivity, appendLog, countDays, logAnswer, type LoggedAnswer } from './learning-log';
+import { saveMyVerses, type VerseTranslation } from './my-verse';
 import type { Db } from './types';
 
 export type LexemeAnswer = Pick<LoggedAnswer, 'lexemeId' | 'result'>;
@@ -42,15 +43,17 @@ export async function recordLessonAnswers(db: Db, record: AnswerRecord, now: Dat
 }
 
 export interface LessonSummary {
-  streak: number;
+  /** 말씀과 함께한 날의 수 */
+  learningDays: number;
   tomorrowWords: { lexemeId: number; lemma: string; koMeaning: string }[];
 }
 
-/** 레슨 완료를 기록하고 완료 화면(S5)에 보여줄 내용을 돌려준다. */
+/** 레슨 완료와 내가 완성한 번역을 함께 저장하고 완료 화면(S5)에 보여줄 내용을 돌려준다. */
 export async function completeLesson(
   db: Db,
   lessonId: string,
   score: number,
+  translations: VerseTranslation[],
   now: Date,
 ): Promise<LessonSummary> {
   const today = toLocalDate(now);
@@ -64,6 +67,7 @@ export async function completeLesson(
          completed_at = excluded.completed_at`,
       [lessonId, score, now.toISOString()],
     );
+    await saveMyVerses(db, lessonId, translations, now);
     await addActivity(db, today, { lessons: 1, reviews: 0 });
   });
 
@@ -74,5 +78,5 @@ export async function completeLesson(
      ORDER BY l.id`,
     [addDays(today, 1)],
   );
-  return { streak: await loadStreak(db, today), tomorrowWords };
+  return { learningDays: await countDays(db), tomorrowWords };
 }

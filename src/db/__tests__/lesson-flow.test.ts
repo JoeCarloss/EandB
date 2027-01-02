@@ -156,15 +156,15 @@ test('다시 푼 답은 이력에만 남고 학습 상태는 처음 답 그대�
   ]);
 });
 
-test('완료하면 스트릭과 내일 복습할 단어를 돌려준다', async () => {
+test('완료하면 말씀과 함께한 날과 내일 복습할 단어를 돌려준다', async () => {
   await startLesson(db, LESSON);
   await record([
     { lexemeId: 1, result: 'correct' },
     { lexemeId: 2, result: 'wrong' },
     { lexemeId: 3, result: 'skipped_known' },
   ]);
-  const summary = await completeLesson(db, LESSON, 80, DAY1);
-  expect(summary.streak).toBe(1);
+  const summary = await completeLesson(db, LESSON, 80, [], DAY1);
+  expect(summary.learningDays).toBe(1);
   expect(summary.tomorrowWords.map((word) => word.lemma)).toEqual(['in the beginning', 'create']);
   expect(await all('SELECT * FROM daily_activity')).toEqual([
     { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 0 },
@@ -172,10 +172,10 @@ test('완료하면 스트릭과 내일 복습할 단어를 돌려준다', async 
 });
 
 test('자정을 넘기면 다음 날로 기록되고, 최고 점수와 완료 상태는 유지된다', async () => {
-  await completeLesson(db, LESSON, 80, DAY1);
+  await completeLesson(db, LESSON, 80, [], DAY1);
   await startLesson(db, LESSON);
-  const summary = await completeLesson(db, LESSON, 60, DAY2);
-  expect(summary.streak).toBe(2);
+  const summary = await completeLesson(db, LESSON, 60, [], DAY2);
+  expect(summary.learningDays).toBe(2);
   expect(await all('SELECT status, best_score, completed_at FROM lesson_progress')).toEqual([
     { status: 'completed', best_score: 80, completed_at: DAY2.toISOString() },
   ]);
@@ -186,7 +186,7 @@ test('레슨을 진행해도 content.db는 바뀌지 않는다', async () => {
   const before = readFileSync(opened.contentPath);
   await loadLesson(db, new FallbackGenerator(db), LESSON);
   await record([{ lexemeId: 1, result: 'wrong' }]);
-  await completeLesson(db, LESSON, 0, DAY1);
+  await completeLesson(db, LESSON, 0, [], DAY1);
   expect(readFileSync(opened.contentPath).equals(before)).toBe(true);
 });
 
@@ -200,7 +200,7 @@ test('이전 버전에서 올라와도 프로필과 기록이 남고, 소리 없
   const raw = new DatabaseSync(':memory:');
   const old = wrap(raw);
   await migrateUserDb(old);
-  raw.exec("ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
+  raw.exec("DROP TABLE my_verse; ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
   raw.exec("INSERT INTO user_profile VALUES (1, 'devotion', 'beginner', '07:00', '2027-01-01')");
   raw.exec("INSERT INTO user_lexeme_state (lexeme_id, status, due_date) VALUES (1, 'learning', '2027-01-02')");
   await migrateUserDb(old);

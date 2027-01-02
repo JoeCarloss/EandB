@@ -1,6 +1,6 @@
 import type { LessonPage } from './types';
 
-/** 레슨의 진행 상태. 다섯 단계 → 틀린 문제 다시 풀기 → 오늘의 말씀 순서로 나온다. */
+/** 레슨의 진행 상태. 지난 구절(있으면) → 다섯 단계 → 틀린 문제 다시 풀기 → 오늘의 말씀 순서로 나온다. */
 export interface LessonFlow {
   page: LessonPage;
   /** 다시 푸는 문제이면 점수와 복습에 반영하지 않는다. */

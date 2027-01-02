@@ -40,7 +40,7 @@
 app/                 화면 (expo-router)
 src/
   db/                DB 열기, ATTACH, 쿼리 함수
-  domain/            순수 로직: srs.ts, grading.ts, streak.ts (UI·DB 의존 금지)
+  domain/            순수 로직: srs.ts, grading.ts, learning-days.ts (UI·DB 의존 금지)
   lesson/            레슨 플레이어와 문제 유형별 컴포넌트
   assets-update/     매니페스트 조회, 다운로드, 검증, 교체
   slm/               ExampleGenerator 인터페이스, 폴백 구현, SLM 구현, 검증 게이트

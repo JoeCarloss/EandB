@@ -1,5 +1,5 @@
 import { toLocalDate, type LocalDate } from '../domain/local-date';
-import { loadStreak } from './learning-log';
+import { countDays } from './learning-log';
 import { loadDueCards } from './review';
 import type { Db } from './types';
 
@@ -39,7 +39,8 @@ export async function loadTodayLesson(db: Db): Promise<LessonListItem | null> {
 }
 
 export interface HomeSummary {
-  streak: number;
+  /** 말씀과 함께한 날의 수 */
+  learningDays: number;
   dueCount: number;
   todayLesson: LessonListItem | null;
 }
@@ -48,7 +49,7 @@ export interface HomeSummary {
 export async function loadHome(db: Db, now: Date): Promise<HomeSummary> {
   const today = toLocalDate(now);
   return {
-    streak: await loadStreak(db, today),
+    learningDays: await countDays(db),
     dueCount: (await loadDueCards(db, today)).length,
     todayLesson: await loadTodayLesson(db),
   };

@@ -11,8 +11,8 @@ export function LessonComplete({ summary, onHome }: { summary: LessonSummary; on
     <PageFrame footer={<Button label="홈으로" onPress={onHome} />}>
       <Text style={styles.title}>레슨 완료</Text>
       <View style={styles.stat}>
-        <Text style={styles.text}>스트릭</Text>
-        <Text style={styles.value}>{`${summary.streak}일`}</Text>
+        <Text style={styles.text}>말씀과 함께한 날</Text>
+        <Text style={styles.value}>{`${summary.learningDays}일`}</Text>
       </View>
       <Text style={styles.heading}>내일 복습할 단어</Text>
       {summary.tomorrowWords.length === 0 && <Text style={styles.text}>내일 복습할 단어가 없어요.</Text>}

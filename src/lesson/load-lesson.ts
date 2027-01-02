@@ -62,8 +62,8 @@ interface KoreanRow {
   koNote: string | null;
 }
 
-/** 마지막 화면에만 쓰는 개역한글을 따로 읽는다. */
-async function loadTodayVerses(db: Db, lessonId: string, verses: Map<string, LessonVerse>): Promise<TodayVerse[]> {
+/** 오늘의 말씀. 개역한글은 여기에서만 읽는다. 없는 레슨이면 빈 배열 */
+export async function loadTodayVerses(db: Db, lessonId: string): Promise<TodayVerse[]> {
   const rows = await db.getAllAsync<KoreanRow>(
     `SELECT lv.verse_id AS verseId, t.text AS koreanText, lv.ko_note AS koNote
      FROM content.lesson_verse lv
@@ -71,6 +71,7 @@ async function loadTodayVerses(db: Db, lessonId: string, verses: Map<string, Les
      WHERE lv.lesson_id = ?`,
     [lessonId],
   );
+  const verses = await loadVerses(db, lessonId);
   return [...verses.values()].map((verse) => {
     const korean = rows.find((row) => row.verseId === verse.id);
     if (!korean) throw new Error(`구절 "${verse.id}"의 개역한글이 없음`);
@@ -189,6 +190,6 @@ export async function loadLesson(
   );
   const pages: LessonPage[] = [];
   for (const row of rows) pages.push(...(await toPages(parseStep(row.type, row.payloadJson))));
-  const todayVerse: LessonPage = { kind: 'today_verse', verses: await loadTodayVerses(db, lessonId, verses) };
+  const todayVerse: Lesson['todayVerse'] = { kind: 'today_verse', verses: await loadTodayVerses(db, lessonId) };
   return { id: lessonId, titleKo: lesson.titleKo, pages, todayVerse };
 }

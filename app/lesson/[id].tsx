@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../../src/db/DatabaseProvider';
+import { loadPastVerse } from '../../src/db/my-verse';
 import { loadProfile } from '../../src/db/profile';
 import { LessonPlayer } from '../../src/lesson/LessonPlayer';
 import { loadLesson } from '../../src/lesson/load-lesson';
@@ -20,6 +21,8 @@ export default function LessonScreen() {
   useEffect(() => {
     const load = async () => {
       const lesson = await loadLesson(db, new FallbackGenerator(db), id);
+      const past = await loadPastVerse(db, id, new Date());
+      if (past) lesson.pages.unshift(past);
       setLoaded({ lesson, silentMode: (await loadProfile(db))?.silentMode ?? false });
     };
     load().catch(setError);

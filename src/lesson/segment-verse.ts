@@ -21,7 +21,7 @@ function findRanges({ text, tokens }: Pick<LessonVerse, 'text' | 'tokens'>) {
  * 학습 구간을 원문 그대로 잘라 낸다. 구간 뒤에 붙은 문장부호는 포함한다.
  * 구간 밖의 표현은 문제에 나오지 않으므로 뺀다.
  */
-export function cutExcerpt(verse: LessonVerse): LessonExcerpt {
+export function cutExcerpt(verse: Pick<LessonVerse, 'text' | 'tokens' | 'chunks' | 'excerpt'>): LessonExcerpt {
   const { tokenStart, tokenEnd } = verse.excerpt;
   const ranges = findRanges(verse);
   const start = tokenStart === 0 ? 0 : ranges[tokenStart]!.start;

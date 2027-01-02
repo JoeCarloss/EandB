@@ -68,6 +68,17 @@ CREATE TABLE app_state (
   `
 ALTER TABLE user_profile ADD COLUMN silent_mode INTEGER NOT NULL DEFAULT 0;
 `,
+  // 4: 나의 말씀 모음
+  `
+CREATE TABLE my_verse (
+  lesson_id       TEXT NOT NULL,
+  verse_id        TEXT NOT NULL,     -- 'Matt.5.13'
+  translation_ko  TEXT NOT NULL,     -- 내가 완성한 번역
+  completed_at    TEXT NOT NULL,
+  last_shown_at   TEXT,              -- 지난 구절로 보여준 때. 고르는 순서에만 쓴다
+  PRIMARY KEY (lesson_id, verse_id)
+);
+`,
 ];
 
 /** 아직 적용하지 않은 변경만 순서대로 적용한다. 적용한 개수는 user_version에 남는다. */

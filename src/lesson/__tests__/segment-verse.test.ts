@@ -41,7 +41,7 @@ test('본문에 없는 토큰이 있으면 실패한다', () => {
 describe('구간 잘라 내기', () => {
   const cut = (text: string, tokens: string[], tokenStart: number, tokenEnd: number, chunks: LessonChunk[] = []) =>
     cutExcerpt({
-      id: 'Gen.1.1', translationId: 'engbsb', text, tokens, chunks, excerpt: { tokenStart, tokenEnd }, excerptKo: '',
+      text, tokens, chunks, excerpt: { tokenStart, tokenEnd },
     });
 
   test('절 전체면 원문과 같다', () => {

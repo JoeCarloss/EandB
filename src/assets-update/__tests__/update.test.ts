@@ -168,7 +168,7 @@ test('새 버전을 받으면 다음 실행부터 쓰고, 학습 기록은 그�
       lessonId: LESSON, stepType: 'warmup', responseMs: 1,
       answers: [{ lexemeId: 1, result: 'correct' }, { lexemeId: 2, result: 'wrong' }],
     }, DAY1);
-    await completeLesson(db, LESSON, 50, DAY1);
+    await completeLesson(db, LESSON, 50, [], DAY1);
     expect(await update(db)).toEqual({ status: 'installed', version: 2 });
     expect(await activeVersion(db)).toBe('1'); // 켜져 있는 동안에는 바뀌지 않는다
     return userData(db);
@@ -178,7 +178,7 @@ test('새 버전을 받으면 다음 실행부터 쓰고, 학습 기록은 그�
     expect(await activeVersion(db)).toBe('2');
     expect(await userData(db)).toEqual(before);
     const home = await loadHome(db, new Date(2027, 0, 11, 9));
-    expect(home).toMatchObject({ streak: 1, dueCount: 2, todayLesson: { id: LAST_LESSON } });
+    expect(home).toMatchObject({ learningDays: 1, dueCount: 2, todayLesson: { id: LAST_LESSON } });
     expect((await loadDueCards(db, '2027-01-11')).map((card) => card.lemma)).toEqual(['in the beginning', 'create']);
   });
   expect(updateFiles()).toEqual(['content-v2.db']);
@@ -207,7 +207,7 @@ test('배운 표현이 폐기되어도 새 콘텐츠를 설치하고, 복습에�
       lessonId: LAST_LESSON, stepType: 'warmup', responseMs: 1,
       answers: [{ lexemeId: 4, result: 'wrong' }, { lexemeId: 6, result: 'wrong' }, { lexemeId: 7, result: 'correct' }],
     }, DAY1);
-    await completeLesson(db, LAST_LESSON, 50, DAY1);
+    await completeLesson(db, LAST_LESSON, 50, [], DAY1);
     expect(await update(db)).toEqual({ status: 'installed', version: 3 });
     return userData(db);
   });

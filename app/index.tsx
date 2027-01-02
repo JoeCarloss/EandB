@@ -32,7 +32,7 @@ export default function HomeScreen() {
   if (!data) return <Screen>{null}</Screen>;
   if (!data.profile) return <Redirect href="/onboarding" />;
 
-  const { streak, dueCount, todayLesson } = data.home;
+  const { learningDays, dueCount, todayLesson } = data.home;
   const openPath = () => router.push('/path');
   // 만기 복습이 있으면 복습을 먼저 하고, 복습이 끝나면 레슨으로 이어진다.
   const action = () => {
@@ -52,7 +52,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={styles.streak}>{`스트릭 ${streak}일`}</Text>
+        <Text style={styles.days}>{`말씀과 함께한 날 ${learningDays}일`}</Text>
         <Button label="설정" variant="text" onPress={() => router.push('/settings')} />
       </View>
       <View style={styles.body}>
@@ -69,6 +69,7 @@ export default function HomeScreen() {
       </View>
       <View style={styles.footer}>
         <Button {...action()} />
+        <Button label="나의 말씀 모음" variant="secondary" onPress={() => router.push('/verses')} />
         {!hasNothingToDo && <Button label="전체 경로 보기" variant="text" onPress={openPath} />}
       </View>
     </Screen>
@@ -82,7 +83,7 @@ function describe({ verseId, estSeconds }: { verseId: string; estSeconds: number
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 4 },
-  streak: { fontSize: 17, fontWeight: '700', color: colors.highlight },
+  days: { fontSize: 17, fontWeight: '700', color: colors.highlight },
   body: { flex: 1, padding: 20, gap: 12 },
   lesson: { padding: 24, gap: 8, borderRadius: 14, backgroundColor: colors.surface },
   caption: { fontSize: 15, color: colors.muted },

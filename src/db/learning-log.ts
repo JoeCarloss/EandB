@@ -1,6 +1,6 @@
+import { countLearningDays, type DailyActivity } from '../domain/learning-days';
 import type { LocalDate } from '../domain/local-date';
 import type { Box, LexemeState } from '../domain/srs';
-import { countStreak, type DailyActivity } from '../domain/streak';
 import type { Db } from './types';
 
 // 레슨과 복습이 함께 쓰는 기록 함수. 트랜잭션은 부르는 쪽에서 연다.
@@ -84,11 +84,12 @@ export async function addActivity(
   );
 }
 
-export async function loadStreak(db: Db, today: LocalDate): Promise<number> {
+/** 말씀과 함께한 날의 수 */
+export async function countDays(db: Db): Promise<number> {
   const activities = await db.getAllAsync<DailyActivity>(
     `SELECT local_date AS localDate, lessons_done AS lessonsDone, reviews_done AS reviewsDone
      FROM daily_activity`,
     [],
   );
-  return countStreak(activities, today);
+  return countLearningDays(activities);
 }

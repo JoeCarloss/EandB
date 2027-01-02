@@ -70,13 +70,13 @@ test('학습 기록이 없는 표현의 복습은 저장하지 않는다', async
   expect(await db.getAllAsync('SELECT id FROM review_log', [])).toEqual([]);
 });
 
-test('복습만 마쳐도 스트릭이 이어지고, 하루를 거르면 0이 된다', async () => {
-  const streak = async (now: Date) => (await loadHome(db, now)).streak;
-  await completeLesson(db, LESSON, 100, day(10));
+test('복습만 마쳐도 함께한 날이 늘고, 하루를 걸러도 줄지 않는다', async () => {
+  const days = async (now: Date) => (await loadHome(db, now)).learningDays;
+  await completeLesson(db, LESSON, 100, [], day(10));
   await completeReview(db, day(11));
-  expect(await streak(day(11))).toBe(2);
-  expect(await streak(day(12))).toBe(2);
-  expect(await streak(day(13))).toBe(0);
+  expect(await days(day(11))).toBe(2);
+  expect(await days(day(12))).toBe(2);
+  expect(await days(day(13))).toBe(2);
   expect(await db.getAllAsync('SELECT * FROM daily_activity ORDER BY local_date', [])).toEqual([
     { local_date: '2027-01-10', lessons_done: 1, reviews_done: 0, xp: 0 },
     { local_date: '2027-01-11', lessons_done: 0, reviews_done: 1, xp: 0 },
@@ -87,9 +87,9 @@ test('마치지 않은 첫 레슨이 오늘의 레슨이고, 모두 마치면 �
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({
     id: LESSON, verseId: 'Gen.1.1', book: 'Gen', chapter: 1, isCompleted: false,
   });
-  await completeLesson(db, LESSON, 50, day(10));
+  await completeLesson(db, LESSON, 50, [], day(10));
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
-  await completeLesson(db, 'matt-005-13', 50, day(10));
+  await completeLesson(db, 'matt-005-13', 50, [], day(10));
   expect((await loadHome(db, day(10))).todayLesson).toBeNull();
   expect(await loadLessons(db)).toMatchObject([
     { id: LESSON, isCompleted: true },

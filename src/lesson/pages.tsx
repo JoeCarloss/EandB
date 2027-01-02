@@ -348,11 +348,59 @@ export function RecallPage({
   /** 내가 완성한 번역. 번역을 틀렸으면 undefined */
   myTranslation: string | undefined;
 }) {
+  return (
+    <RecallVerse
+      page={page}
+      rounds={RECALL_ROUNDS}
+      instruction={(round) => `가린 말을 떠올려 보세요 (${round}/${RECALL_ROUNDS})`}
+      onNext={onNext}
+    >
+      {myTranslation && <MyTranslationLabel />}
+      <Text style={styles.prompt}>{myTranslation ?? page.excerptKo}</Text>
+    </RecallVerse>
+  );
+}
+
+/** 레슨을 시작할 때 지난 구절 하나를 떠올린다. 한 번만 가리고, 건너뛸 수 있다. */
+export function PastVersePage({ page, onNext }: PageProps<'past_verse'>) {
+  return (
+    <RecallVerse
+      page={page}
+      rounds={1}
+      instruction={() => '지난번에 만난 구절이에요. 가린 말을 떠올려 보세요'}
+      onSkip={onNext}
+      onNext={onNext}
+    >
+      <Text style={styles.reference}>{formatReference(page.verseId)}</Text>
+      <MyTranslationLabel />
+      <Text style={styles.prompt}>{page.myTranslation}</Text>
+    </RecallVerse>
+  );
+}
+
+/** 구간의 단어를 rounds번에 걸쳐 가린 뒤 전체를 보여준다. 가린 단어는 눌러서 볼 수 있다. */
+function RecallVerse({
+  page,
+  rounds,
+  instruction,
+  onSkip,
+  onNext,
+  children,
+}: {
+  page: Pick<PageOf<'recall'>, 'excerpt' | 'translationId'>;
+  rounds: number;
+  instruction: (round: number) => string;
+  /** 건너뛸 수 없으면 생략 */
+  onSkip?: () => void;
+  onNext: () => void;
+  /** 떠올릴 실마리 */
+  children: ReactNode;
+}) {
   const { excerpt } = page;
   const [round, setRound] = useState(1);
   /** 눌러서 확인한 단어 */
   const [shown, setShown] = useState<number[]>([]);
-  const isDone = round > RECALL_ROUNDS;
+  const isDone = round > rounds;
   const coreChunks = excerpt.chunks.filter((chunk) => chunk.isCore);
   const hidden = isDone ? new Set<number>() : hiddenPositions(excerpt.tokens, coreChunks, round);
   const isHidden = (position: number) => hidden.has(position) && !shown.includes(position);
@@ -368,15 +416,17 @@ export function RecallPage({
         isDone ? (
           <Button label="다음" onPress={onNext} />
         ) : (
-          <Button label={round === RECALL_ROUNDS ? '구절 전체 보기' : '더 가리기'} onPress={advance} />
+          <>
+            <Button label={round === rounds ? '구절 전체 보기' : '더 가리기'} onPress={advance} />
+            {onSkip && <Button label="건너뛰기" variant="text" onPress={onSkip} />}
+          </>
         )
       }
     >
       <Text style={styles.instruction}>
-        {isDone ? '구절을 한 번 더 읽어 보세요' : `가린 말을 떠올려 보세요 (${round}/${RECALL_ROUNDS})`}
+        {isDone ? '구절을 한 번 더 읽어 보세요' : instruction(round)}
       </Text>
-      {myTranslation && <MyTranslationLabel />}
-      <Text style={styles.prompt}>{myTranslation ?? page.excerptKo}</Text>
+      {children}
       <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
       <VerseWords
         words={splitWords(excerpt)}
@@ -489,10 +539,11 @@ export function SpeakPage({ page, onNext }: PageProps<'speak'>) {
 export function TodayVersePage({
   page,
   translations,
+  actionLabel = '마치기',
   onNext,
-}: PageProps<'today_verse'> & { translations: Record<string, string> }) {
+}: PageProps<'today_verse'> & { translations: Record<string, string>; actionLabel?: string }) {
   return (
-    <PageFrame footer={<Button label="마치기" onPress={onNext} />}>
+    <PageFrame footer={<Button label={actionLabel} onPress={onNext} />}>
       <Text style={styles.title}>오늘의 말씀</Text>
       {page.verses.map((verse) => (
         <View key={verse.id} style={styles.todayVerse}>
