@@ -7,8 +7,9 @@ import type { KoreanChunk } from './types';
 export type Step =
   /** phrases: 끊어 읽을 덩어리. 절 전체 기준이고 끝을 포함한다. 없으면 빈 배열 */
   | { type: 'decode'; verseId: string; minListens: number; phrases: { tokenStart: number; tokenEnd: number }[] }
-  | { type: 'warmup'; canSkip: boolean; cards: WarmupCard[] }
-  | { type: 'assemble'; tasks: TranslateTask[] }
+  /** part는 몇 번째 토막인지. 1부터 센다. */
+  | { type: 'warmup'; part: number; canSkip: boolean; cards: WarmupCard[] }
+  | { type: 'assemble'; part: number; tasks: TranslateTask[] }
   | { type: 'recall'; verseId: string }
   | { type: 'transfer'; lexemeId: number; isIdiom: boolean; tasks: TransferTask[] };
 
@@ -135,9 +136,9 @@ export function parseStep(type: string, payloadJson: string): Step {
           : [],
       };
     case 'warmup':
-      return { type, canSkip: payload.boolean('allow_skip_known'), cards: payload.objects('cards').map(parseCard) };
+      return { type, part: payload.integer('part'), canSkip: payload.boolean('allow_skip_known'), cards: payload.objects('cards').map(parseCard) };
     case 'assemble':
-      return { type, tasks: payload.objects('tasks').map(parseTranslateTask) };
+      return { type, part: payload.integer('part'), tasks: payload.objects('tasks').map(parseTranslateTask) };
     case 'recall':
       return { type, verseId: payload.string('verse_id') };
     case 'transfer':

@@ -5,5 +5,10 @@
   {"id":4,"lemma":"earth"},
   {"id":5,"lemma":"the sky"},
   {"id":6,"lemma":"salt"},
-  {"id":7,"lemma":"the salt of the earth"}
+  {"id":7,"lemma":"the salt of the earth"},
+  {"id":8,"lemma":"lose"},
+  {"id":9,"lemma":"savor"},
+  {"id":10,"lemma":"no longer"},
+  {"id":11,"lemma":"good for"},
+  {"id":12,"lemma":"throw out"}
 ]

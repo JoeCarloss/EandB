@@ -57,7 +57,7 @@ function VerseCard({ verse, onPress }: { verse: MyVerse; onPress: () => void }) 
       <Text style={styles.reference}>{formatReference(verse.verseId)}</Text>
       {english && (
         <>
-          <BibleLabel translationId={english.translationId} isPartial={english.isPartial} />
+          <BibleLabel translationId={english.translationId} />
           <Text style={styles.english}>{english.text}</Text>
         </>
       )}

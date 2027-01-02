@@ -145,8 +145,16 @@ function writeDatabase(path: string, content: DatabaseContent): void {
     );
     const insertLessonVerse = db.prepare(
       `INSERT INTO lesson_verse
-         (lesson_id, verse_id, seq, translation_id, token_start, token_end, excerpt_ko, ko_note)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (lesson_id, verse_id, seq, translation_id, excerpt_ko, ko_note)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    const insertPart = db.prepare(
+      `INSERT INTO lesson_part (lesson_id, seq, verse_id, token_start, token_end, excerpt_ko)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    const insertGloss = db.prepare(
+      `INSERT INTO lesson_gloss (lesson_id, verse_id, token_start, token_end, ko_meaning)
+       VALUES (?, ?, ?, ?, ?)`,
     );
     const insertStep = db.prepare(
       'INSERT INTO lesson_step (lesson_id, seq, type, payload_json) VALUES (?, ?, ?, ?)',
@@ -183,11 +191,15 @@ function writeDatabase(path: string, content: DatabaseContent): void {
           verse.verse_id,
           index + 1,
           verse.translation_id,
-          verse.excerpt.token_start,
-          verse.excerpt.token_end,
-          verse.excerpt_ko,
+          verse.parts.map((part) => part.excerpt_ko).join(' '),
           verse.ko_note ?? null,
         );
+        verse.parts.forEach((part, partIndex) =>
+          insertPart.run(lesson.id, partIndex + 1, verse.verse_id, part.token_start, part.token_end, part.excerpt_ko),
+        );
+        for (const gloss of verse.glosses) {
+          insertGloss.run(lesson.id, verse.verse_id, gloss.token_start, gloss.token_end, gloss.ko_meaning);
+        }
       });
 
       for (const relation of source.relations) {

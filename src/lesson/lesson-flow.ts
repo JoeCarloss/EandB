@@ -40,17 +40,69 @@ export const stepOf = ({ page, isRetry }: Pick<LessonFlow, 'page' | 'isRetry'>):
 export const pagesFor = (pages: LessonPage[], silentMode: boolean): LessonPage[] =>
   silentMode ? pages.filter((page) => page.kind !== 'speak') : pages;
 
-export function startFlow(pages: LessonPage[], finale: LessonPage): LessonFlow {
-  const [page, ...rest] = pages;
-  if (!page) throw new Error('레슨에 화면이 없음');
-  return { page, isRetry: false, done: 0, rest, retries: [], finale };
+/** 마친 토막의 번역. 토막 번호(1부터)로 찾는다. 틀린 토막은 없다. */
+export type PartTranslations = Record<number, string>;
+
+/** 중간에 나갔을 때 남겨 둔 것. 토막은 번역 문제에 답하면 마친 것이다. */
+export interface SavedProgress {
+  partsDone: number;
+  translations: PartTranslations;
+  /** 처음 답의 결과. 이어 해도 점수가 같아야 한다. */
+  results: boolean[];
+  /** 다시 풀 문제의 이름. keyOf 참고 */
+  retries: string[];
 }
 
+/** 이어 할 자리 */
+export interface ResumePoint {
+  saved: SavedProgress;
+  /** 처음 보여줄 화면의 위치 */
+  start: number;
+  retries: LessonPage[];
+}
+
+/** 채점하는 문제의 이름. 화면의 내용은 콘텐츠에 있으므로 이름만 저장한다. */
+export function keyOf(page: LessonPage): string | null {
+  if (page.kind === 'translate_ko') return `translate_ko ${page.part}`;
+  return 'lexemeId' in page ? `${page.kind} ${page.lexemeId}` : null;
+}
+
+/** 저장한 자리를 지금의 레슨에서 찾는다. 토막이나 문제가 달라져 맞지 않으면 null이고, 처음부터 한다. */
+export function findResumePoint(pages: LessonPage[], saved: SavedProgress): ResumePoint | null {
+  const last = pages.findIndex((page) => page.kind === 'translate_ko' && page.part === saved.partsDone);
+  if (last < 0) return null;
+  const passed = pages.slice(0, last + 1);
+  const retries = saved.retries.flatMap((key) => passed.filter((page) => keyOf(page) === key).slice(0, 1));
+  if (retries.length < saved.retries.length) return null;
+  return { saved, start: last + 1, retries: retries.map(withoutSkip) };
+}
+
+/** 이어 할 때는 지난 구절을 붙이지 않은 pages를 넘긴다. 위치가 그것을 기준으로 정해졌기 때문이다. */
+export function startFlow(pages: LessonPage[], finale: LessonPage, resume: ResumePoint | null = null): LessonFlow {
+  const done = resume?.start ?? 0;
+  const [page, ...rest] = pages.slice(done);
+  if (!page) throw new Error('레슨에 화면이 없음');
+  return { page, isRetry: false, done, rest, retries: resume?.retries ?? [], finale };
+}
+
+/** 다시 풀 때는 이미 틀린 표현이므로 "이미 알아요"로 넘길 수 없다. */
+const withoutSkip = (page: LessonPage): LessonPage => ('canSkip' in page ? { ...page, canSkip: false } : page);
+
 /** 지금 문제를 틀렸다. 다시 풀 문제의 맨 뒤에 넣는다. */
-export function markWrong(flow: LessonFlow): LessonFlow {
-  // 다시 풀 때는 이미 틀린 표현이므로 "이미 알아요"로 넘길 수 없다.
-  const page = 'canSkip' in flow.page ? { ...flow.page, canSkip: false } : flow.page;
-  return { ...flow, retries: [...flow.retries, page] };
+export const markWrong = (flow: LessonFlow): LessonFlow => ({
+  ...flow,
+  retries: [...flow.retries, withoutSkip(flow.page)],
+});
+
+/** 토막의 번역을 이어 절마다의 번역을 만든다. 맞히지 못한 토막은 모범 번역을 넣는다. */
+export function joinTranslations(pages: LessonPage[], translations: PartTranslations): Record<string, string> {
+  const verses: Record<string, string> = {};
+  for (const page of pages) {
+    if (page.kind !== 'translate_ko') continue;
+    const text = translations[page.part] ?? page.excerptKo;
+    verses[page.verseId] = verses[page.verseId] ? `${verses[page.verseId]} ${text}` : text;
+  }
+  return verses;
 }
 
 /** 다음 화면. 모두 마쳤으면 null */

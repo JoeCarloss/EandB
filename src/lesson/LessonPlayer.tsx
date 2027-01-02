@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { logLessonEvent, type LessonEvent } from '../db/lesson-event';
+import { saveResume } from '../db/lesson-resume';
 import { markVerseShown } from '../db/my-verse';
 import {
   completeLesson,
@@ -14,7 +15,18 @@ import {
 } from '../db/progress';
 import type { Db } from '../db/types';
 import { lessonScore } from '../domain/score';
-import { advance, flowProgress, markWrong, pagesFor, startFlow, stepOf } from './lesson-flow';
+import {
+  advance,
+  flowProgress,
+  joinTranslations,
+  keyOf,
+  markWrong,
+  pagesFor,
+  startFlow,
+  stepOf,
+  type PartTranslations,
+  type ResumePoint,
+} from './lesson-flow';
 import { LessonComplete } from './LessonComplete';
 import {
   DecodePage,
@@ -42,19 +54,23 @@ const GRADED_STEPS: AnswerRecord['stepType'][] = ['warmup', 'assemble', 'transfe
 interface Props {
   db: Db;
   lesson: Lesson;
+  /** 전에 나간 자리. 처음부터 하면 null */
+  resume: ResumePoint | null;
   silentMode: boolean;
   onExit: () => void;
   onError: (error: Error) => void;
 }
 
 /** S4 레슨 플레이어. 화면을 한 장씩 넘기고, 답을 받을 때마다 저장한다. 순서는 lesson-flow.ts가 정한다. */
-export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props) {
-  const [flow, setFlow] = useState(() => startFlow(pagesFor(lesson.pages, silentMode), lesson.todayVerse));
-  // 구절마다 내가 완성한 번역. 레슨을 마칠 때 저장한다.
-  const [translations, setTranslations] = useState<Record<string, string>>({});
+export function LessonPlayer({ db, lesson, resume, silentMode, onExit, onError }: Props) {
+  const [flow, setFlow] = useState(() => startFlow(pagesFor(lesson.pages, silentMode), lesson.todayVerse, resume));
+  // 토막마다 내가 완성한 번역. 레슨을 마칠 때 절마다 이어서 저장한다.
+  const [translations, setTranslations] = useState<PartTranslations>(resume?.saved.translations ?? {});
+  /** 마친 토막 수. 나갔다 들어오면 그다음부터 시작한다. */
+  const [partsDone, setPartsDone] = useState(resume?.saved.partsDone ?? 0);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   /** 처음 답만 넣는다. */
-  const results = useRef<boolean[]>([]);
+  const results = useRef<boolean[]>(resume?.saved.results ?? []);
   const pageShownAt = useRef(0);
   const finishing = useRef(false);
   const enqueue = useWriteQueue(onError);
@@ -73,15 +89,16 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   }, [logEvent, step, onExit]);
   const requestExit = useExitConfirm({
     title: '레슨을 그만할까요?',
-    message: '다음에는 처음부터 다시 시작해요.',
+    message:
+      partsDone > 0 ? '마친 부분까지 저장했어요. 다음에 이어서 할 수 있어요.' : '다음에는 처음부터 다시 시작해요.',
     needsConfirm: summary === null,
     onExit: summary === null ? exit : onExit,
   });
 
   useEffect(() => {
     enqueue(() => startLesson(db, lesson.id));
-    logEvent('started', null);
-  }, [db, lesson.id, enqueue, logEvent]);
+    logEvent(resume ? 'resumed' : 'started', null);
+  }, [db, lesson.id, resume, enqueue, logEvent]);
 
   useEffect(() => logEvent('step', step), [logEvent, step]);
 
@@ -92,17 +109,35 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
   if (summary) return <LessonComplete summary={summary} onHome={onExit} />;
 
   const { page, isRetry, done } = flow;
+  const verseTranslations = joinTranslations(lesson.pages, translations);
 
   const handleAnswer = (isCorrect: boolean | null, answers: LexemeAnswer[]) => {
     const stepType = GRADED_STEPS.find((graded) => graded === step);
     if (!stepType) throw new Error(`${page.kind}는 답을 받는 화면이 아님`);
-    if (isCorrect !== null && !isRetry) results.current.push(isCorrect);
-    if (isCorrect === false) setFlow(markWrong(flow));
+    if (isCorrect !== null && !isRetry) results.current = [...results.current, isCorrect];
+    const answered = isCorrect === false ? markWrong(flow) : flow;
+    setFlow(answered);
     const now = new Date();
     const responseMs = now.getTime() - pageShownAt.current;
     enqueue(() =>
       recordLessonAnswers(db, { lessonId: lesson.id, stepType, responseMs, answers }, now),
     );
+    return answered;
+  };
+  /** 번역에 답하면 그 토막을 마친 것이다. 다시 풀 때는 저장한 자리를 바꾸지 않는다. */
+  const handleTranslated = (part: number, translation: string | null, answers: LexemeAnswer[]) => {
+    const { retries } = handleAnswer(translation !== null, answers);
+    const kept = translation === null ? translations : { ...translations, [part]: translation };
+    setTranslations(kept);
+    if (isRetry) return;
+    setPartsDone(part);
+    const progress = {
+      partsDone: part,
+      translations: kept,
+      results: results.current,
+      retries: retries.map((retry) => keyOf(retry)!),
+    };
+    enqueue(() => saveResume(db, lesson.id, progress, new Date()));
   };
   const handleNext = () => {
     const next = advance(flow);
@@ -113,11 +148,7 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
     if (finishing.current) return; // 마지막 버튼을 두 번 눌러도 한 번만 완료한다
     finishing.current = true;
     const now = new Date();
-    // 번역을 맞히지 못한 구절은 화면에 보여준 모범 번역을 저장한다.
-    const verses = lesson.todayVerse.verses.map(({ id, excerptKo }) => ({
-      verseId: id,
-      translationKo: translations[id] ?? excerptKo,
-    }));
+    const verses = Object.entries(verseTranslations).map(([verseId, translationKo]) => ({ verseId, translationKo }));
     enqueue(async () => {
       setSummary(await completeLesson(db, lesson.id, lessonScore(results.current), verses, now));
     });
@@ -147,11 +178,14 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
       case 'phrases':
         return <PhrasesPage key={done} page={page} silentMode={silentMode} onNext={handleNext} />;
       case 'translate_ko': {
-        const keep = (translation: string) => setTranslations({ ...translations, [page.verseId]: translation });
-        return <TranslatePage key={done} page={page} onTranslated={keep} {...actions} />;
+        const answer = (translation: string | null, answers: LexemeAnswer[]) =>
+          handleTranslated(page.part, translation, answers);
+        return <TranslatePage key={done} page={page} isRetry={isRetry} onAnswer={answer} onNext={handleNext} />;
       }
-      case 'recall':
-        return <RecallPage key={done} page={page} myTranslation={translations[page.verseId]} onNext={handleNext} />;
+      case 'recall': {
+        const mine = Object.keys(translations).length > 0 ? verseTranslations[page.verseId] : undefined;
+        return <RecallPage key={done} page={page} myTranslation={mine} onNext={handleNext} />;
+      }
       case 'example':
         return <ExamplePage key={done} page={page} onNext={handleNext} />;
       case 'transfer_check':
@@ -163,7 +197,7 @@ export function LessonPlayer({ db, lesson, silentMode, onExit, onError }: Props)
       case 'speak':
         return <SpeakPage key={done} page={page} onNext={handleNext} />;
       case 'today_verse':
-        return <TodayVersePage key={done} page={page} translations={translations} onNext={handleNext} />;
+        return <TodayVersePage key={done} page={page} translations={verseTranslations} onNext={handleNext} />;
     }
   };
 

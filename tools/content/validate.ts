@@ -1,5 +1,5 @@
 import { buildGraph, type LexemeGraph } from './lexeme-graph.ts';
-import type { ContentMeta, LessonSource, Lexeme, PathEntry, SourceTexts, Verse } from './types.ts';
+import type { Chunk, ContentMeta, LessonSource, Lexeme, PathEntry, SourceTexts, Verse } from './types.ts';
 import { validateSteps } from './validate-steps.ts';
 
 const VERSE_ID = /^[1-3]?[A-Za-z]+\.\d+\.\d+$/;
@@ -7,6 +7,9 @@ const LEMMA_KEYS = ['lemma', 'target_lemma'];
 const ENGLISH = ['engbsb', 'engwebp'];
 export const KOREAN = 'korrv';
 const LEVELS = [1, 2, 3];
+const MAX_PARTS = 3;
+/** 한 번에 번역할 토막의 단어 수. 이보다 길면 블록을 배열하기 어렵다. */
+const MAX_PART_TOKENS = 18;
 
 /** 검사에 필요한, 레슨 밖의 자료 */
 export interface Reference {
@@ -42,9 +45,62 @@ export const tokenize = (text: string): string[] =>
 const isRange = (start: number, end: number, length: number) =>
   Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end < length;
 
+/** 토막은 절의 처음부터 끝까지 빈틈과 겹침 없이 이어져야 한다. */
+function validateParts({ verse_id: id, tokens, parts = [] }: Verse): string[] {
+  if (parts.length < 1 || parts.length > MAX_PARTS) {
+    return [`${id}: 토막이 ${parts.length}개임 (1~${MAX_PARTS}개여야 함)`];
+  }
+  const errors: string[] = [];
+  let next = 0;
+  for (const [index, { token_start: start, token_end: end, excerpt_ko: ko }] of parts.entries()) {
+    const label = `${id}: ${index + 1}번째 토막`;
+    if (!isRange(start, end, tokens.length)) {
+      return [`${label} ${start}~${end}가 잘못됨 (토큰 ${tokens.length}개)`];
+    }
+    if (start !== next) errors.push(`${label}이 앞과 이어지지 않음 (${next}부터여야 함)`);
+    if (end - start + 1 > MAX_PART_TOKENS) {
+      errors.push(`${label}이 ${end - start + 1}단어임 (${MAX_PART_TOKENS}단어 이하여야 함)`);
+    }
+    if (!ko?.trim()) errors.push(`${label}에 해석(excerpt_ko)이 없음`);
+    next = end + 1;
+  }
+  if (next !== tokens.length) errors.push(`${id}: 토막이 절의 끝 ${tokens.length - 1}에 맞지 않음`);
+  return errors;
+}
+
+/** 모든 단어를 눌러 뜻을 볼 수 있어야 한다. 한 단어의 뜻은 청크나 glosses 중 한쪽에만 적는다. */
+function validateGlosses({ verse_id: id, tokens, parts = [], glosses = [] }: Verse, chunks: Chunk[]): string[] {
+  const errors: string[] = [];
+  const covered = new Set<number>();
+  const cover = (start: number, end: number) => {
+    for (let index = start; index <= end; index++) covered.add(index);
+  };
+  for (const { token_start: start, token_end: end } of chunks) {
+    if (isRange(start, end, tokens.length)) cover(start, end);
+  }
+  for (const { token_start: start, token_end: end, ko_meaning: meaning } of glosses) {
+    if (!isRange(start, end, tokens.length)) {
+      errors.push(`${id}: 단어 뜻의 범위 ${start}~${end}가 잘못됨 (토큰 ${tokens.length}개)`);
+      continue;
+    }
+    const words = tokens.slice(start, end + 1);
+    if (words.some((_, offset) => covered.has(start + offset))) {
+      errors.push(`${id}: 단어 뜻 "${words.join(' ')}"이 다른 뜻이나 청크와 겹침`);
+    }
+    if (!parts.some((part) => start >= part.token_start && end <= part.token_end)) {
+      errors.push(`${id}: 단어 뜻 "${words.join(' ')}"이 한 토막 안에 있지 않음`);
+    }
+    if (!meaning?.trim()) errors.push(`${id}: 단어 "${words.join(' ')}"의 뜻이 비어 있음`);
+    cover(start, end);
+  }
+  const missing = tokens.flatMap((token, index) => (covered.has(index) ? [] : [`${token}(${index})`]));
+  if (missing.length > 0) errors.push(`${id}: 뜻을 볼 수 없는 단어가 있음: ${missing.join(', ')}`);
+  return errors;
+}
+
 /** 본문이 원본과 한 글자라도 다르면 배포할 수 없다. */
 function validateVerse(verse: Verse, { meta, sourceTexts }: Reference): string[] {
-  const { verse_id: id, translation_id: translation, tokens, excerpt } = verse;
+  const { verse_id: id, translation_id: translation, tokens } = verse;
   const errors: string[] = [];
   if (!VERSE_ID.test(id)) errors.push(`구절 ID "${id}"가 "Gen.1.1" 형식이 아님`);
   if (!ENGLISH.includes(translation)) {
@@ -57,11 +113,7 @@ function validateVerse(verse: Verse, { meta, sourceTexts }: Reference): string[]
     else if (original !== text) errors.push(`${id}: ${translationId} 본문이 원본과 다름. 원본: "${original}"`);
   }
   if (tokens.join(' ') !== tokenize(verse.text).join(' ')) errors.push(`${id}: tokens가 본문의 단어와 다름`);
-  if (!isRange(excerpt?.token_start, excerpt?.token_end, tokens.length)) {
-    errors.push(`${id}: 구간 ${excerpt?.token_start}~${excerpt?.token_end}가 잘못됨 (토큰 ${tokens.length}개)`);
-  }
-  if (!verse.excerpt_ko?.trim()) errors.push(`${id}: 구간 해석(excerpt_ko)이 없음`);
-  return errors;
+  return [...errors, ...validateParts(verse)];
 }
 
 function validateChunks(source: LessonSource): string[] {
@@ -73,10 +125,10 @@ function validateChunks(source: LessonSource): string[] {
       return [`청크 "${chunk.surface}"의 토큰 범위 ${start}~${end}가 잘못됨 (토큰 ${verse.tokens.length}개)`];
     }
     const actual = verse.tokens.slice(start, end + 1).join(' ');
-    const isOutside = start < verse.excerpt?.token_start || end > verse.excerpt?.token_end;
+    const isInPart = verse.parts?.some((part) => start >= part.token_start && end <= part.token_end);
     return [
       ...(actual === chunk.surface ? [] : [`청크 "${chunk.surface}"가 해당 위치의 토큰 "${actual}"와 다름`]),
-      ...(isOutside && chunk.is_core !== false ? [`핵심 청크 "${chunk.surface}"가 구간 밖에 있음`] : []),
+      ...(isInPart ? [] : [`청크 "${chunk.surface}"가 한 토막 안에 있지 않음`]),
     ];
   });
 }
@@ -131,6 +183,8 @@ function validateLesson(
   if (!reference.paths.some((path) => path.id === lesson.path_id)) {
     errors.push(`주제 "${lesson.path_id}"가 paths.json에 없음`);
   }
+  // 레슨 하나는 절 하나를 전부 배운다.
+  if (source.verses.length !== 1) errors.push(`구절이 ${source.verses.length}개임 (1개여야 함)`);
   for (const { text, level } of source.usage_examples) {
     if (level !== undefined && !LEVELS.includes(level)) errors.push(`예문 "${text}"의 등급 ${level}이 1~3이 아님`);
   }
@@ -152,6 +206,9 @@ function validateLesson(
   errors.push(
     ...source.verses.flatMap((verse) => validateVerse(verse, reference)),
     ...validateChunks(source),
+    ...source.verses.flatMap((verse) =>
+      validateGlosses(verse, source.chunks.filter((chunk) => findChunkVerse(source, chunk) === verse)),
+    ),
     ...source.lexemes.flatMap(validateLexeme),
     ...validateSteps(source, graph),
     ...validateTransfer(source, all, graph),

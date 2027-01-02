@@ -1,6 +1,5 @@
 import { toLocalDate } from '../domain/local-date';
 import { loadTodayVerses } from '../lesson/load-lesson';
-import { cutExcerpt } from '../lesson/segment-verse';
 import type { LessonPage, TodayVerse } from '../lesson/types';
 import type { Db } from './types';
 
@@ -27,8 +26,8 @@ export async function saveMyVerses(db: Db, lessonId: string, verses: VerseTransl
 export interface MyVerse extends VerseTranslation {
   lessonId: string;
   completedAt: string;
-  /** 영어 구간. 콘텐츠를 바꿔 레슨이 없어졌으면 null */
-  english: { translationId: string; text: string; isPartial: boolean } | null;
+  /** 영어 절 전체. 콘텐츠를 바꿔 레슨이 없어졌으면 null */
+  english: { translationId: string; text: string } | null;
 }
 
 /** S8 나의 말씀 모음. 최근에 마친 것부터 보여준다. */
@@ -37,26 +36,20 @@ export async function loadMyVerses(db: Db): Promise<MyVerse[]> {
     Omit<MyVerse, 'english'> & {
       translationId: string | null;
       text: string;
-      tokensJson: string;
-      tokenStart: number;
-      tokenEnd: number;
     }
   >(
     `SELECT m.lesson_id AS lessonId, m.verse_id AS verseId, m.translation_ko AS translationKo,
-            m.completed_at AS completedAt, t.translation_id AS translationId, t.text,
-            t.tokens_json AS tokensJson, lv.token_start AS tokenStart, lv.token_end AS tokenEnd
+            m.completed_at AS completedAt, t.translation_id AS translationId, t.text
      FROM my_verse m
      LEFT JOIN content.lesson_verse lv ON lv.lesson_id = m.lesson_id AND lv.verse_id = m.verse_id
      LEFT JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = lv.translation_id
      ORDER BY m.completed_at DESC, lv.seq`,
     [],
   );
-  return rows.map(({ translationId, text, tokensJson, tokenStart, tokenEnd, ...verse }) => {
-    if (translationId === null) return { ...verse, english: null };
-    const tokens = JSON.parse(tokensJson) as string[];
-    const excerpt = cutExcerpt({ text, tokens, chunks: [], excerpt: { tokenStart, tokenEnd } });
-    return { ...verse, english: { translationId, text: excerpt.text, isPartial: excerpt.isPartial } };
-  });
+  return rows.map(({ translationId, text, ...verse }) => ({
+    ...verse,
+    english: translationId === null ? null : { translationId, text },
+  }));
 }
 
 /** 모음에서 누른 레슨의 오늘의 말씀 */

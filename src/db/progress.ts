@@ -1,6 +1,7 @@
 import { addDays, toLocalDate } from '../domain/local-date';
 import { applyLessonAnswer, claimKnown } from '../domain/srs';
 import { addActivity, appendLog, countDays, logAnswer, type LoggedAnswer } from './learning-log';
+import { clearResume } from './lesson-resume';
 import { saveMyVerses, type VerseTranslation } from './my-verse';
 import type { Db } from './types';
 
@@ -68,6 +69,7 @@ export async function completeLesson(
       [lessonId, score, now.toISOString()],
     );
     await saveMyVerses(db, lessonId, translations, now);
+    await clearResume(db, lessonId);
     await addActivity(db, today, { lessons: 1, reviews: 0 });
   });
 

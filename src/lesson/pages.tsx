@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { LexemeAnswer } from '../db/progress';
 import { findLexemeIdsAt, gradeTokens, isTokenOf, type ChunkRange, type GradeResult } from '../domain/grading';
 import { composeTranslation, gradeKorean } from '../domain/korean-grading';
-import { hiddenPositions, RECALL_ROUNDS } from '../domain/recall';
+import { hiddenPositions, recallRounds } from '../domain/recall';
 import { shuffle } from '../domain/shuffle';
 import { Button } from '../ui/Button';
 import { colors } from '../ui/theme';
@@ -21,8 +21,8 @@ import {
   VerseWords,
   WordTiles,
 } from './components';
-import { segmentVerse, splitWords } from './segment-verse';
-import type { LessonChunk, LessonPage, Register } from './types';
+import { segmentVerse, splitWords, type VerseSegment } from './segment-verse';
+import type { LessonPage, Register } from './types';
 import { useSpeech } from './use-speech';
 import { formatReference } from './verse-reference';
 
@@ -190,15 +190,16 @@ export function FindInVersePage({ page, onAnswer, onNext }: QuestionProps<'find_
   );
 }
 
-/** 만나기: 구간을 듣고, 표현을 눌러 뜻을 본다. 해석은 학습자가 뒤에서 직접 만든다. */
+/** 만나기: 절 전체를 듣고, 단어를 눌러 뜻을 본다. 해석은 학습자가 뒤에서 직접 만든다. */
 export function DecodePage({ page, silentMode, onNext }: PageProps<'decode'> & SilentProps) {
   const { excerpt } = page;
   const { speak, failed } = useSpeech();
   const [listens, setListens] = useState(0);
-  const [selected, setSelected] = useState<LessonChunk | null>(null);
+  const [segments] = useState(() => segmentVerse(excerpt));
+  const [selected, setSelected] = useState<VerseSegment | null>(null);
 
-  const listen = (text: string) => {
-    speak(text);
+  const listen = () => {
+    speak(excerpt.text);
     // 재생이 끝났을 때가 아니라 누를 때 센다. 소리가 나지 않는 기기에서도 넘어갈 수 있어야 한다.
     setListens((count) => count + 1);
   };
@@ -210,49 +211,41 @@ export function DecodePage({ page, silentMode, onNext }: PageProps<'decode'> & S
       <BibleLabel translationId={page.translationId} />
       <Text style={styles.reference}>{formatReference(page.verseId)}</Text>
       <VerseText excerpt={excerpt}>
-        {segmentVerse(excerpt).map(({ text, chunk }, index) =>
-          chunk ? (
+        {segments.map((segment, index) =>
+          segment.chunk || segment.gloss ? (
             <Text
               key={index}
               accessibilityRole="button"
-              onPress={() => setSelected(chunk)}
-              style={[styles.chunk, chunk === selected && styles.chunkSelected]}
+              onPress={() => setSelected(segment)}
+              style={[segment.chunk && styles.chunk, segment === selected && styles.chunkSelected]}
             >
-              {text}
+              {segment.text}
             </Text>
           ) : (
-            text
+            segment.text
           ),
         )}
       </VerseText>
-      {excerpt.isPartial && <Text style={styles.note}>이 레슨에서는 절의 일부(진한 부분)를 배워요.</Text>}
       <Button
         label={listens === 0 ? '구절 듣기' : '다시 듣기'}
         variant="secondary"
-        onPress={() => listen(excerpt.text)}
+        onPress={listen}
       />
-      {excerpt.isPartial && (
-        <Button
-          label="절 전체 듣기"
-          variant="text"
-          onPress={() => listen(excerpt.before + excerpt.text + excerpt.after)}
-        />
-      )}
       <SpeechNotice failed={failed} />
       {selected ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>{selected.lemma}</Text>
-          <Text style={styles.body}>{selected.koMeaning}</Text>
-          {selected.noteKo && <Text style={styles.note}>{selected.noteKo}</Text>}
+          <Text style={styles.cardTitle}>{selected.chunk?.lemma ?? selected.text}</Text>
+          <Text style={styles.body}>{(selected.chunk ?? selected.gloss)!.koMeaning}</Text>
+          {selected.chunk?.noteKo && <Text style={styles.note}>{selected.chunk.noteKo}</Text>}
         </View>
       ) : (
-        <Text style={styles.note}>밑줄 친 표현을 누르면 뜻을 볼 수 있어요.</Text>
+        <Text style={styles.note}>{'단어를 누르면 뜻을 볼 수 있어요.\n밑줄 친 표현은 이 레슨에서 배워요.'}</Text>
       )}
     </PageFrame>
   );
 }
 
-/** 만나기: 뜻 단위의 덩어리를 하나씩 듣고 읽은 뒤, 구간 전체를 이어서 듣는다. */
+/** 만나기: 뜻 단위의 덩어리를 하나씩 듣고 읽은 뒤, 절 전체를 이어서 듣는다. */
 export function PhrasesPage({ page, silentMode, onNext }: PageProps<'phrases'> & SilentProps) {
   const { phrases, excerpt } = page;
   const { speak, failed } = useSpeech();
@@ -271,8 +264,15 @@ export function PhrasesPage({ page, silentMode, onNext }: PageProps<'phrases'> &
       <Text style={styles.instruction}>
         {isDone ? '이제 한 번에 이어서 읽어 보세요' : '뜻 단위로 끊어서 읽어 보세요'}
       </Text>
-      <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
+      <BibleLabel translationId={page.translationId} />
       <Text style={styles.reference}>{formatReference(page.verseId)}</Text>
+      {/* 덩어리가 많아도 화면에 보이도록 목록 위에 둔다. */}
+      <Button
+        label={isDone ? '이어서 듣기' : '이 덩어리 듣기'}
+        variant="secondary"
+        onPress={() => speak(textAt(current))}
+      />
+      <SpeechNotice failed={failed} />
       {phrases.map((phrase, index) => (
         <View
           key={index}
@@ -282,12 +282,6 @@ export function PhrasesPage({ page, silentMode, onNext }: PageProps<'phrases'> &
           <Text style={[styles.verse, index > current && styles.phraseLater]}>{phrase.trim()}</Text>
         </View>
       ))}
-      <Button
-        label={isDone ? '이어서 듣기' : '이 덩어리 듣기'}
-        variant="secondary"
-        onPress={() => speak(textAt(current))}
-      />
-      <SpeechNotice failed={failed} />
     </PageFrame>
   );
 }
@@ -303,14 +297,17 @@ function toAnswers(chunks: ChunkRange[], wrongPositions: number[]): LexemeAnswer
 
 const hasWrong = (answers: LexemeAnswer[]) => answers.some(({ result }) => result === 'wrong');
 
-/** 옮기기: 영어 구절을 보고 한국어 블록을 놓아 스스로 번역한다. */
+/** 옮기기: 영어 토막을 보고 한국어 블록을 놓아 스스로 번역한다. */
 export function TranslatePage({
   page,
   isRetry,
   onAnswer,
   onNext,
-  onTranslated,
-}: QuestionProps<'translate_ko'> & { onTranslated: (translation: string) => void }) {
+}: PageProps<'translate_ko'> & {
+  isRetry: boolean;
+  /** 맞히면 내가 완성한 번역, 틀리면 null */
+  onAnswer: (translation: string | null, answers: LexemeAnswer[]) => void;
+}) {
   const [words] = useState(() => shuffle([...page.blocks, ...page.distractors]));
   const [selected, setSelected] = useState<number[]>([]);
   const [result, setResult] = useState<GradeResult | null>(null);
@@ -320,17 +317,23 @@ export function TranslatePage({
     const blocks = selected.map((index) => words[index]!);
     const graded = gradeKorean(page.blocks, page.acceptedOrders, blocks);
     setResult(graded);
-    onAnswer(graded.isCorrect, toAnswers(page.koChunks, graded.wrongPositions));
-    if (graded.isCorrect) onTranslated(composeTranslation(blocks, page.excerptKo));
+    onAnswer(
+      graded.isCorrect ? composeTranslation(blocks, page.excerptKo) : null,
+      toAnswers(page.koChunks, graded.wrongPositions),
+    );
   };
 
   return (
     <PageFrame
       footer={<CheckFooter checked={result !== null} canCheck={selected.length > 0} onCheck={check} onNext={onNext} />}
     >
-      <Text style={styles.instruction}>한국어 블록을 순서대로 눌러 번역하세요</Text>
-      <BibleLabel translationId={page.translationId} isPartial={page.excerpt.isPartial} />
-      <Text style={styles.verse}>{page.excerpt.text}</Text>
+      <Text style={styles.instruction}>
+        {page.excerpt.isPartial
+          ? '진한 부분을 한국어 블록으로 번역하세요'
+          : '한국어 블록을 순서대로 눌러 번역하세요'}
+      </Text>
+      <BibleLabel translationId={page.translationId} />
+      <VerseText excerpt={page.excerpt} />
       <WordTiles words={words} selected={selected} disabled={result !== null} onChange={setSelected} />
       {result && (
         <Feedback errorType={result.errorType} answer={page.excerptKo} willReview={!isRetry && hasWrong(answers)} />
@@ -339,20 +342,21 @@ export function TranslatePage({
   );
 }
 
-/** 새기기: 번역을 보며 가린 단어를 떠올린다. 세 번에 걸쳐 더 가리고, 채점하지 않는다. */
+/** 새기기: 번역을 보며 가린 단어를 떠올린다. 두세 번에 걸쳐 더 가리고, 채점하지 않는다. */
 export function RecallPage({
   page,
   myTranslation,
   onNext,
 }: PageProps<'recall'> & {
-  /** 내가 완성한 번역. 번역을 틀렸으면 undefined */
+  /** 내가 완성한 번역. 맞힌 토막이 없으면 undefined */
   myTranslation: string | undefined;
 }) {
+  const rounds = recallRounds(page.excerpt.tokens.length);
   return (
     <RecallVerse
       page={page}
-      rounds={RECALL_ROUNDS}
-      instruction={(round) => `가린 말을 떠올려 보세요 (${round}/${RECALL_ROUNDS})`}
+      rounds={rounds}
+      instruction={(round) => `가린 말을 떠올려 보세요 (${round}/${rounds})`}
       onNext={onNext}
     >
       {myTranslation && <MyTranslationLabel />}
@@ -378,7 +382,7 @@ export function PastVersePage({ page, onNext }: PageProps<'past_verse'>) {
   );
 }
 
-/** 구간의 단어를 rounds번에 걸쳐 가린 뒤 전체를 보여준다. 가린 단어는 눌러서 볼 수 있다. */
+/** 절의 단어를 rounds번에 걸쳐 가린 뒤 전체를 보여준다. 가린 단어는 눌러서 볼 수 있다. */
 function RecallVerse({
   page,
   rounds,
@@ -427,7 +431,7 @@ function RecallVerse({
         {isDone ? '구절을 한 번 더 읽어 보세요' : instruction(round)}
       </Text>
       {children}
-      <BibleLabel translationId={page.translationId} isPartial={excerpt.isPartial} />
+      <BibleLabel translationId={page.translationId} />
       <VerseWords
         words={splitWords(excerpt)}
         stateOf={(position) => (isHidden(position) ? 'hidden' : 'idle')}

@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { loadLesson } from '../../lesson/load-lesson';
 import { parseStep } from '../../lesson/parse-step';
+import { segmentVerse } from '../../lesson/segment-verse';
 import { FallbackGenerator } from '../../slm/example-generator';
 import { loadProfile } from '../profile';
 import { completeLesson, recordLessonAnswers, startLesson, type LexemeAnswer } from '../progress';
@@ -43,6 +44,7 @@ test('레슨을 다섯 단계 순서의 화면으로 펼친다', async () => {
   });
   expect(lesson.pages[6]).toMatchObject({
     verseId: 'Gen.1.1',
+    part: 1,
     blocks: ['맨 처음에', '하나님은', '하늘과', '땅을', '만드셨다'],
     acceptedOrders: { length: 5 },
     koChunks: [
@@ -61,29 +63,41 @@ test('레슨을 다섯 단계 순서의 화면으로 펼친다', async () => {
   expect(lesson.pages[10]).toEqual({ kind: 'speak', text: example });
 });
 
-test('구간 레슨은 절 전체를 보여주고 구간만 학습한다', async () => {
+test('토막이 셋인 레슨은 토막마다 표현을 익히고 번역한 뒤 절 전체를 떠올린다', async () => {
   const { pages } = await loadLesson(db, new FallbackGenerator(db), 'matt-005-13');
   expect(pages.map((page) => page.kind)).toEqual([
-    'decode', 'phrases', 'warmup', 'warmup_word', 'warmup', 'translate_ko', 'recall', 'example', 'situation', 'transfer_check',
+    'decode', 'phrases',
+    'warmup', 'warmup_word', 'warmup', 'translate_ko',
+    'warmup', 'find_in_verse', 'translate_ko',
+    'warmup', 'find_in_verse', 'warmup_word', 'translate_ko',
+    'recall', 'example', 'situation', 'transfer_check', 'example', 'usage',
   ]);
-  expect(pages[0]).toMatchObject({
-    translationId: 'engbsb',
-    excerpt: { before: '', after: expect.stringMatching(/^ But if the salt .* by men\.$/), isPartial: true },
-  });
-  expect(pages[1]).toMatchObject({ phrases: ['You are ', 'the salt of the earth.'] });
+  const whole = { isPartial: false, tokens: { length: 37 }, text: expect.stringMatching(/^You are .* by men\.$/) };
+  expect(pages[0]).toMatchObject({ translationId: 'engbsb', excerpt: whole });
+  expect(pages[1]).toMatchObject({ phrases: { length: 7 } });
   expect(pages[3]).toMatchObject({
     lemma: 'earth', koMeaning: '땅, 지구', choices: ['earth', 'ear', 'east', 'heart'], answerIndex: 0, canSkip: true,
   });
-  expect(pages[6]).toMatchObject({
-    excerpt: {
-      text: 'You are the salt of the earth.',
-      tokens: ['You', 'are', 'the', 'salt', 'of', 'the', 'earth'],
-      chunks: [{ lemma: 'the salt of the earth', tokenStart: 2, tokenEnd: 6 }],
-    },
+  expect(pages[5]).toMatchObject({
+    part: 1, excerptKo: '너희는 세상의 소금이다.',
+    excerpt: { before: '', text: 'You are the salt of the earth.', isPartial: true },
   });
-  expect(pages[7]).toMatchObject({ idiomMeaning: '선량하고 믿음직한 사람' });
-  expect(pages[8]).toMatchObject({ lemma: 'the salt of the earth', choices: { length: 3 }, answerIndex: 0 });
-  expect(pages[9]).toMatchObject({ answerTokens: ['the', 'salt', 'of', 'the', 'earth'] });
+  const second = { before: 'You are the salt of the earth. ', text: 'But if the salt loses its savor, how can it be made salty again?' };
+  expect(pages[7]).toMatchObject({ lemma: 'savor', excerpt: second });
+  expect(pages[8]).toMatchObject({ part: 2, excerpt: second });
+  expect(pages[12]).toMatchObject({ part: 3, excerpt: { text: expect.stringMatching(/^It is no longer .* by men\.$/), after: '' } });
+  expect(pages[13]).toMatchObject({ excerpt: whole, excerptKo: expect.stringMatching(/^너희는 세상의 소금이다\. 하지만 .*\? 그것은 .*\.$/) });
+  expect(pages[14]).toMatchObject({ idiomMeaning: '선량하고 믿음직한 사람' });
+  expect(pages[16]).toMatchObject({ answerTokens: ['the', 'salt', 'of', 'the', 'earth'] });
+  expect(pages[17]).toMatchObject({ lemma: 'no longer', idiomMeaning: null });
+});
+
+test.each([LESSON, 'matt-005-13'])('%s: 모든 단어에 눌러서 볼 뜻이 있다', async (id) => {
+  const { pages } = await loadLesson(db, new FallbackGenerator(db), id);
+  const [page] = pages;
+  if (page?.kind !== 'decode') throw new Error('첫 화면이 decode가 아님');
+  const plain = segmentVerse(page.excerpt).filter(({ chunk, gloss }) => !chunk && !gloss);
+  expect(plain.map(({ text }) => text).join('')).not.toMatch(/[A-Za-z]/);
 });
 
 test.each([LESSON, 'matt-005-13'])('%s: 개역한글은 오늘의 말씀에만 있다', async (id) => {
@@ -200,7 +214,7 @@ test('이전 버전에서 올라와도 프로필과 기록이 남고, 소리 없
   const raw = new DatabaseSync(':memory:');
   const old = wrap(raw);
   await migrateUserDb(old);
-  raw.exec("DROP TABLE lesson_event; DROP TABLE my_verse; ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
+  raw.exec("DROP TABLE lesson_resume; DROP TABLE lesson_event; DROP TABLE my_verse; ALTER TABLE user_profile DROP COLUMN silent_mode; PRAGMA user_version = 2;"); // M5b까지의 구조
   raw.exec("INSERT INTO user_profile VALUES (1, 'devotion', 'beginner', '07:00', '2027-01-01')");
   raw.exec("INSERT INTO user_lexeme_state (lexeme_id, status, due_date) VALUES (1, 'learning', '2027-01-02')");
   await migrateUserDb(old);
@@ -214,11 +228,12 @@ test('이전 버전에서 올라와도 프로필과 기록이 남고, 소리 없
 test.each([
   ['알 수 없는 단계', 'quiz', {}, '"quiz"'],
   ['값이 빠짐', 'decode', { verse_id: 'Gen.1.1' }, 'decode.min_listens'],
-  ['정답 번호가 범위 밖', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_meaning', choices_ko: ['a'], answer_index: 1 }] }, 'warmup.cards[0]'],
-  ['알 수 없는 카드 유형', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'typing' }] }, '"typing"'],
-  ['영어 보기가 빠짐', 'warmup', { allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_word', choices_ko: ['a'], answer_index: 0 }] }, 'choices_en'],
-  ['한국어 블록이 빠짐', 'assemble', { tasks: [{ mode: 'translate_ko', verse_id: 'Gen.1.1' }] }, 'blocks'],
-  ['알 수 없는 문제 유형', 'assemble', { tasks: [{ mode: 'typing' }] }, '"typing"'],
+  ['정답 번호가 범위 밖', 'warmup', { part: 1, allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_meaning', choices_ko: ['a'], answer_index: 1 }] }, 'warmup.cards[0]'],
+  ['알 수 없는 카드 유형', 'warmup', { part: 1, allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'typing' }] }, '"typing"'],
+  ['영어 보기가 빠짐', 'warmup', { part: 1, allow_skip_known: true, cards: [{ lexeme_id: 1, mode: 'audio_to_word', choices_ko: ['a'], answer_index: 0 }] }, 'choices_en'],
+  ['토막 번호가 빠짐', 'assemble', { tasks: [] }, 'assemble.part'],
+  ['한국어 블록이 빠짐', 'assemble', { part: 1, tasks: [{ mode: 'translate_ko', verse_id: 'Gen.1.1' }] }, 'blocks'],
+  ['알 수 없는 문제 유형', 'assemble', { part: 1, tasks: [{ mode: 'typing' }] }, '"typing"'],
   ['알 수 없는 써 보기 유형', 'transfer', { target_lexeme_id: 1, tasks: [{ mode: 'typing' }] }, '"typing"'],
   ['어색한 이유가 빠짐', 'transfer', { target_lexeme_id: 1, tasks: [{ mode: 'usage', choices: ['a'], answer_index: 0 }] }, 'note_ko'],
   ['떠올릴 구절이 빠짐', 'recall', {}, 'recall.verse_id'],

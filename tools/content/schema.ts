@@ -1,6 +1,6 @@
 // content.db 스키마. docs/SPEC.md 4.1절과 같아야 한다.
 // 앱이 읽는 구조가 바뀌면 SCHEMA_VERSION을 올린다.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -85,7 +85,7 @@ CREATE TABLE lesson (
   id           TEXT PRIMARY KEY,     -- 'gen-001-01'
   path_id      TEXT NOT NULL REFERENCES path(id),
   seq          INTEGER NOT NULL,     -- 주제 안의 순서
-  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급. 구간 기준
+  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급
   title_ko     TEXT NOT NULL,
   est_seconds  INTEGER
 );
@@ -95,11 +95,28 @@ CREATE TABLE lesson_verse (
   verse_id        TEXT NOT NULL REFERENCES verse(id),
   seq             INTEGER NOT NULL,
   translation_id  TEXT NOT NULL REFERENCES translation(id),  -- 'engbsb' | 'engwebp'
-  token_start     INTEGER NOT NULL,  -- 구간 시작. 절 전체 기준 위치
-  token_end       INTEGER NOT NULL,  -- 포함 범위
-  excerpt_ko      TEXT NOT NULL,     -- 구간의 자체 해석
+  excerpt_ko      TEXT NOT NULL,     -- 절 전체의 자체 해석. 토막의 해석을 이은 것
   ko_note         TEXT,              -- 영어와 개역한글이 어긋날 때의 보충 설명
   PRIMARY KEY (lesson_id, verse_id)
+);
+
+CREATE TABLE lesson_part (           -- 절을 나눈 토막
+  lesson_id    TEXT NOT NULL REFERENCES lesson(id),
+  seq          INTEGER NOT NULL,     -- 1부터
+  verse_id     TEXT NOT NULL REFERENCES verse(id),
+  token_start  INTEGER NOT NULL,     -- 절 전체 기준 위치
+  token_end    INTEGER NOT NULL,     -- 포함 범위
+  excerpt_ko   TEXT NOT NULL,        -- 토막의 자체 해석
+  PRIMARY KEY (lesson_id, seq)
+);
+
+CREATE TABLE lesson_gloss (          -- 카드로 배우지 않는 단어의 뜻
+  lesson_id    TEXT NOT NULL REFERENCES lesson(id),
+  verse_id     TEXT NOT NULL REFERENCES verse(id),
+  token_start  INTEGER NOT NULL,
+  token_end    INTEGER NOT NULL,     -- 포함 범위
+  ko_meaning   TEXT NOT NULL,
+  PRIMARY KEY (lesson_id, verse_id, token_start)
 );
 
 CREATE TABLE verse_meta (            -- 절 전체 기준의 난이도

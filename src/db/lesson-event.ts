@@ -5,8 +5,9 @@ export interface LessonEvent {
   lessonId: string;
   /** 레슨을 한 번 여는 동안 같은 값 */
   sessionId: string;
-  /** step은 새 단계에 들어갔을 때, exited는 마치지 않고 나갔을 때 남긴다. */
-  event: 'started' | 'step' | 'exited' | 'completed';
+  /** resumed는 나갔던 자리에서 이어 열었을 때 started 대신 남긴다. 완주 시간을 셀 때 뺀다.
+   *  step은 새 단계에 들어갔을 때, exited는 마치지 않고 나갔을 때 남긴다. */
+  event: 'started' | 'resumed' | 'step' | 'exited' | 'completed';
   step: LessonStep | null;
 }
 

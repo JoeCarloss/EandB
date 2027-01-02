@@ -7,7 +7,7 @@
 
 `docs/SPEC-ADDENDUM-02.md`도 반영했다(2027-01-01). 그 문서의 `보류` 항목은 아직 정하지 않았으므로 구현하지 않고(Q-30, Q-34는 2027-01-02에 정함), 회화 관련 `나중` 항목은 첫 10개를 검수한 뒤 다시 정한다.
 
-**구현 상태**: M5e까지 구현했다(M5b의 유명 구절 비교는 미룸). 앱과 레슨 원본은 새 순서와 문제 유형(`schema_version` 3)을 쓴다. M5c-2에서 새로 쓴 보기와 문장은 승인을 받기 전이다. **절 전체 학습(Q-59~63)은 명세에만 반영했고 아직 구현하지 않았다.** 2절은 새 기준이며, 앱은 M5f 전까지 한 구간을 배우는 이전 방식으로 동작한다.
+**구현 상태**: M5f까지 구현했다(M5b의 유명 구절 비교는 미룸). 앱과 레슨 원본은 절 전체를 배우는 형식(`schema_version` 4)을 쓴다. 두 레슨은 AI 검수를 마쳤고 최종 승인을 받기 전이다.
 
 ---
 
@@ -356,7 +356,7 @@ CREATE TABLE lesson (
   id           TEXT PRIMARY KEY,     -- 'gen-001-01'
   path_id      TEXT NOT NULL REFERENCES path(id),
   seq          INTEGER NOT NULL,     -- 주제 안의 순서
-  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급. 절 전체 기준 (M5f)
+  level        INTEGER NOT NULL,     -- 1 초급 | 2 중급 | 3 상급. 절 전체 기준
   title_ko     TEXT NOT NULL,
   est_seconds  INTEGER
 );
@@ -366,14 +366,12 @@ CREATE TABLE lesson_verse (
   verse_id        TEXT NOT NULL REFERENCES verse(id),
   seq             INTEGER NOT NULL,
   translation_id  TEXT NOT NULL REFERENCES translation(id),  -- 'engbsb' | 'engwebp'
-  token_start     INTEGER NOT NULL,  -- 배우는 범위의 시작. M5f부터 늘 절 전체
-  token_end       INTEGER NOT NULL,  -- 포함 범위
-  excerpt_ko      TEXT NOT NULL,     -- 자체 해석. M5f부터 토막의 해석을 이은 것
+  excerpt_ko      TEXT NOT NULL,     -- 절 전체의 자체 해석. 토막의 해석을 이은 것
   ko_note         TEXT,              -- 영어와 개역한글이 어긋날 때의 보충 설명
   PRIMARY KEY (lesson_id, verse_id)
 );
 
-CREATE TABLE lesson_part (           -- M5f, schema_version 4. 절을 나눈 토막
+CREATE TABLE lesson_part (           -- 절을 나눈 토막
   lesson_id    TEXT NOT NULL REFERENCES lesson(id),
   seq          INTEGER NOT NULL,     -- 1부터
   verse_id     TEXT NOT NULL REFERENCES verse(id),
@@ -383,7 +381,7 @@ CREATE TABLE lesson_part (           -- M5f, schema_version 4. 절을 나눈 토
   PRIMARY KEY (lesson_id, seq)
 );
 
-CREATE TABLE lesson_gloss (          -- M5f. 카드로 배우지 않는 단어의 뜻. 점수와 복습에 쓰지 않음
+CREATE TABLE lesson_gloss (          -- 카드로 배우지 않는 단어의 뜻. 점수와 복습에 쓰지 않음
   lesson_id    TEXT NOT NULL REFERENCES lesson(id),
   verse_id     TEXT NOT NULL REFERENCES verse(id),
   token_start  INTEGER NOT NULL,
@@ -497,7 +495,7 @@ CREATE TABLE lesson_event (          -- M5e. 추가 전용. 완주 시간과 이
   id          INTEGER PRIMARY KEY,
   lesson_id   TEXT NOT NULL,
   session_id  TEXT NOT NULL,         -- 레슨을 한 번 여는 동안 같은 값
-  event       TEXT NOT NULL,         -- 'started' | 'step' | 'exited' | 'completed'
+  event       TEXT NOT NULL,         -- 'started' | 'resumed' | 'step' | 'exited' | 'completed'
   step_type   TEXT,
   created_at  TEXT NOT NULL
 );
@@ -506,14 +504,14 @@ CREATE TABLE lesson_resume (         -- M5f, 마이그레이션 6. 중간에 나
   lesson_id   TEXT PRIMARY KEY,
   kg_version  TEXT NOT NULL,         -- 콘텐츠가 바뀌면 이어 하지 않음
   parts_done  INTEGER NOT NULL,      -- 마친 토막 수
-  state       TEXT NOT NULL,         -- JSON. 마친 토막의 번역, 처음 답의 정답 수, 다시 풀 문제
+  state       TEXT NOT NULL,         -- JSON. 마친 토막의 번역, 처음 답의 결과, 다시 풀 문제
   updated_at  TEXT NOT NULL
 );
 ```
 
 `user.db`의 스키마 버전은 `PRAGMA user_version`으로 관리한다. 배포한 마이그레이션은 고치지 않고 뒤에 추가한다. `my_verse`와 `lesson_event`는 해당 마일스톤에서 마이그레이션으로 넣는다. `daily_activity.xp`는 이미 만든 칸이라 지우지 않고 남겨 둔다.
 
-`lesson_event`의 `step_type`은 레슨의 다섯 단계와 `past_verse`, `retry`, `today_verse`다. 완주 시간은 같은 `session_id`의 `started`와 `completed`의 차이다. 이어 한 레슨은 나누어 배운 것이므로 이 계산에서 뺀다. 앱이 꺼지면 `exited`가 남지 않으므로, `completed`가 없는 세션은 마지막 `step`에서 그만둔 것으로 본다.
+`lesson_event`의 `step_type`은 레슨의 다섯 단계와 `past_verse`, `retry`, `today_verse`다. 완주 시간은 같은 `session_id`의 `started`와 `completed`의 차이다. 이어서 열면 `started` 대신 `resumed`를 남긴다. 나누어 배운 것이므로 이 계산에 들어가지 않는다. 앱이 꺼지면 `exited`가 남지 않으므로, `completed`가 없는 세션은 마지막 `step`에서 그만둔 것으로 본다.
 
 **자동 백업**(Q-47): 운영체제의 백업을 허용한다(`app.json`의 `allowBackup: true`, Expo의 기본값). 우리 서버로는 보내지 않지만 사용자의 백업 계정에는 들어간다.
 - Android: 앱 내부 파일이 사용자의 Google Drive에 저장된다. 앱마다 25MB까지이고, Android 9 이상은 기기 잠금으로 종단간 암호화한다 (developer.android.com의 Auto Backup 문서, 2027-01-02 확인)
@@ -529,95 +527,84 @@ CREATE TABLE lesson_resume (         -- M5f, 마이그레이션 6. 중간에 나
 
 `content/lessons/*.json`에 레슨당 파일 하나. 주제의 이름과 순서는 `content/paths.json`에 둔다. `tools/build-content.ts`가 이를 읽어 `content.db`를 만든다.
 
-- `tokens`와 청크의 토큰 위치는 **절 전체 기준**으로 적는다. 구간 레슨이어도 기준을 바꾸지 않는다
+- `tokens`와 청크의 토큰 위치는 **절 전체 기준**으로 적는다
 - `text`와 `krv`는 원본 데이터의 해당 절과 완전히 같아야 한다
-- `excerpt`는 반드시 적는다. 절 전체를 쓰면 처음부터 끝까지의 범위를 적는다
+- 레슨마다 절은 하나다. `parts`에 토막의 범위와 해석을 적는다. 토막은 절을 빈틈과 겹침 없이 덮고, 짧은 절은 하나만 적는다. 절 전체의 해석은 빌드가 토막의 해석을 이어 만든다
+- `glosses`에 카드로 배우지 않는 단어의 뜻을 적는다. 청크와 `glosses`를 합치면 모든 단어에 뜻이 있어야 하고, 서로 겹치지 않아야 한다
 - 오디오는 TTS로 재생하므로 `audio_url`은 비워 둔다
 - `transfer.extension_lemmas`(구절에 없는 현대 어휘 보충)는 넣지 않는다. 회화와 함께 나중에 정한다
 - 표현의 `speech_text`는 `lemma`를 그대로 읽을 수 없을 때만 적는다. `lemma`에 `~`가 있으면 반드시 적는다
-- 단계는 `decode` → `warmup` → `assemble` → `recall` → `transfer` 순서로 적는다. 이 순서와 아래 형식은 `schema_version` 3이다. 이전 앱이 새 형식을 읽지 않게 하려고 번호를 올린다
-- **M5f에서 `schema_version` 4로 바꾼다.** 아래 네 줄이 새 형식이고, 이어지는 설명과 예시는 지금 쓰는 3의 형식이다
-  - 절마다 `parts`에 토막의 범위와 해석을 적는다: `"parts": [{ "token_start": 0, "token_end": 6, "excerpt_ko": "너희는 세상의 소금이다." }, ...]`. `excerpt`는 늘 절 전체이고, 절 전체의 해석은 빌드가 토막을 이어 만든다
-  - `glosses`에 카드로 배우지 않는 단어의 뜻을 적는다: `{ "token_start": 19, "token_end": 19, "ko_meaning": "짠" }`. 청크와 `glosses`를 합치면 모든 단어에 뜻이 있어야 한다
-  - 단계는 `decode` → (`warmup` → `assemble`)을 토막 수만큼 → `recall` → `transfer` 순서로 적고, `warmup`과 `assemble`에 토막 번호 `part`를 적는다. 카드로 배울 표현이 없는 토막은 `warmup`을 뺀다
-  - 써 볼 표현이 2개이면 `transfer`를 두 번 적는다
-- `decode`의 `phrases`는 끊어 읽을 덩어리의 토큰 범위다. 선택이며, 적으면 구간을 빈틈과 겹침 없이 덮어야 한다
-- `warmup` 카드의 `mode`는 `audio_to_meaning`, `audio_to_word`, `find_in_verse` 중 하나다. 어느 것이든 `choices_ko`를 적는다. 복습이 이 보기를 쓰기 때문이다. `audio_to_word`의 영어 보기는 `choices_en`에 적고, 없으면 빌드가 다른 표현에서 3개를 고른다. `find_in_verse`는 구간 안에 청크가 있는 표현에만 쓴다. 예: `{ "lemma": "create", "mode": "find_in_verse", "choices_ko": [...], "answer_index": 0 }`
-- `assemble`에는 `translate_ko`를 절마다 하나씩 적는다
+- 이 형식은 `schema_version` 4다. 이전 앱이 새 형식을 읽지 않게 하려고 형식이 바뀔 때 번호를 올린다
+- 단계는 `decode` → (`warmup` → `assemble`)을 토막 수만큼 → `recall` → `transfer` 순서로 적고, `warmup`과 `assemble`에 토막 번호 `part`를 적는다. 카드로 배울 표현이 없는 토막은 `warmup`을 뺀다
+- 써 볼 표현이 2개이면 `transfer`를 두 번 적는다
+- `decode`의 `phrases`는 끊어 읽을 덩어리의 토큰 범위다. 선택이며, 적으면 절 전체를 빈틈과 겹침 없이 덮고 토막의 경계를 넘지 않아야 한다
+- `warmup` 카드의 `mode`는 `audio_to_meaning`, `audio_to_word`, `find_in_verse` 중 하나다. 어느 것이든 `choices_ko`를 적는다. 복습이 이 보기를 쓰기 때문이다. `audio_to_word`의 영어 보기는 `choices_en`에 적고, 없으면 빌드가 다른 표현에서 3개를 고른다. 카드의 표현은 그 토막 안에 청크가 있어야 한다. 예: `{ "lemma": "create", "mode": "find_in_verse", "choices_ko": [...], "answer_index": 0 }`
+- `assemble`에는 `translate_ko`를 하나 적는다
 - `recall`에는 `verse_id`만 적는다. 가릴 단어는 앱이 정한다
 - `transfer`의 `tasks`에는 `situation`, `usage`, `cloze`, `speak` 중 1~2개를 적는다. 채점하는 문제가 1개 이상 있어야 한다. `speak`는 그 표현의 예문(`usage_examples`)을 쓴다
 - `translate_ko`의 `accepted_orders`는 허용할 다른 어순을 블록 번호로 적는다. `ko_chunks`는 블록 범위가 어느 표현에 해당하는지 적는다
-- `decode`의 `gloss_hidden_by_default`는 쓰지 않는다. 구간 해석과 개역한글을 그 단계에서 보여주지 않기 때문이다
+- `decode`의 `gloss_hidden_by_default`는 쓰지 않는다. 토막의 해석과 개역한글을 그 단계에서 보여주지 않기 때문이다
 - `review`에는 검수와 승인 기록을 적는다. 승인자는 실명 대신 `owner`로 적는다. 저장소가 공개이기 때문이다. `content_sha256`은 `review`를 뺀 레슨 내용의 해시이며, 승인 뒤에 내용이 바뀐 것을 찾는다. 이 기록은 `content.db`에 넣지 않는다
 
-아래는 지금 형식(`schema_version` 3)의 구간 + 관용구 레슨 예시다(마 5:13). M5f에서 절 전체 레슨으로 바꾼다. 예문은 검수 전 초안이며 CEFR 값은 CEFR-J로 검증해야 한다.
+아래는 토막이 셋인 레슨(마 5:13)에서 형식을 보이려고 추린 것이다. `...`은 줄인 자리이며, 전체는 `content/lessons/matt-005-13.json`에 있다.
 
-```json
+```
 {
-  "lesson": {
-    "id": "matt-005-13",
-    "path_id": "love-wisdom",
-    "seq": 2,
-    "level": 1,
-    "title_ko": "세상의 소금",
-    "est_seconds": 240
-  },
+  "lesson": { "id": "matt-005-13", "path_id": "love-wisdom", "seq": 5, "level": 3, "title_ko": "세상의 소금" },
   "verses": [
     {
       "verse_id": "Matt.5.13",
       "translation_id": "engbsb",
-      "text": "You are the salt of the earth. But if the salt loses its savor, how can it be made salty again? It is no longer good for anything, except to be thrown out and trampled by men.",
-      "tokens": ["You", "are", "the", "salt", "of", "the", "earth", "But", "..."],
-      "excerpt": { "token_start": 0, "token_end": 6 },
-      "excerpt_ko": "너희는 세상의 소금이다.",
-      "krv": "너희는 세상의 소금이니 소금이 만일 그 맛을 잃으면 무엇으로 짜게 하리요 후에는 아무 쓸데 없어 다만 밖에 버리워 사람에게 밟힐 뿐이니라",
+      "text": "You are the salt of the earth. But if the salt loses its savor, ...",
+      "tokens": ["You", "are", "the", "salt", "of", "the", "earth", "But", ...],
+      "parts": [
+        { "token_start": 0, "token_end": 6, "excerpt_ko": "너희는 세상의 소금이다." },
+        { "token_start": 7, "token_end": 20, "excerpt_ko": "하지만 소금이 맛을 잃는다면 그것을 어떻게 다시 짜게 만들 수 있겠느냐?" },
+        ...
+      ],
+      "glosses": [
+        { "token_start": 0, "token_end": 0, "ko_meaning": "너희는" },
+        { "token_start": 19, "token_end": 19, "ko_meaning": "짠, 짭짤한" },
+        ...
+      ],
+      "krv": "너희는 세상의 소금이니 ...",
       "audio_url": null
     }
   ],
   "lexemes": [
-    { "lemma": "salt", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "소금" },
-    { "lemma": "earth", "kind": "word", "pos": "noun", "cefr": "A2", "register": "everyday", "ko_meaning": "땅, 지구" },
-    { "lemma": "the salt of the earth", "kind": "idiom", "register": "everyday", "ko_meaning": "선량하고 믿음직한 사람" }
+    { "lemma": "the salt of the earth", "kind": "idiom", "register": "everyday", "ko_meaning": "선량하고 믿음직한 사람" },
+    ...
   ],
-  "relations": [
-    { "from": "salt", "to": "the salt of the earth", "type": "modern_idiom" }
-  ],
+  "relations": [{ "from": "salt", "to": "the salt of the earth", "type": "modern_idiom" }],
   "chunks": [
-    { "lemma": "the salt of the earth", "surface": "the salt of the earth", "token_start": 2, "token_end": 6,
-      "note_ko": "이 구절에서는 '세상의 소금'이라는 비유이고, earth는 '세상'을 뜻해요. 오늘날에는 꾸밈없고 선량한 사람을 칭찬할 때 써요." }
+    { "lemma": "the salt of the earth", "surface": "the salt of the earth", "token_start": 2, "token_end": 6, "note_ko": "..." },
+    ...
   ],
   "usage_examples": [
-    {
-      "lemma": "the salt of the earth",
-      "text": "My grandparents are the salt of the earth.",
-      "ko_gloss": "우리 조부모님은 정말 선량한 분들이에요.",
-      "source": "human",
-      "status": "draft"
-    }
+    { "lemma": "the salt of the earth", "text": "My grandparents are the salt of the earth.",
+      "ko_gloss": "우리 조부모님은 정말 선량한 분들이에요.", "source": "human", "status": "draft" },
+    ...
   ],
   "steps": [
-    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1, "phrases": [
-      { "token_start": 0, "token_end": 1 }, { "token_start": 2, "token_end": 6 }
+    { "type": "decode", "payload": { "verse_id": "Matt.5.13", "min_listens": 1, "phrases": [{ "token_start": 0, "token_end": 1 }, ...] } },
+    { "type": "warmup", "payload": { "part": 1, "allow_skip_known": true, "cards": [
+      { "lemma": "earth", "mode": "audio_to_word", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"],
+        "choices_en": ["earth", "ear", "east", "heart"], "answer_index": 0 },
+      ...
     ] } },
-    { "type": "warmup", "payload": { "allow_skip_known": true, "cards": [
-      { "lemma": "salt", "mode": "audio_to_meaning", "choices_ko": ["소금", "설탕", "모래", "물"], "answer_index": 0 },
-      { "lemma": "earth", "mode": "audio_to_word", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "choices_en": ["earth", "ear", "east", "heart"], "answer_index": 0 },
-      { "lemma": "the salt of the earth", "mode": "audio_to_meaning", "choices_ko": ["선량하고 믿음직한 사람", "부유하고 유명한 사람", "게으르고 무책임한 사람", "엄격하고 차가운 사람"], "answer_index": 0 }
-    ] } },
-    { "type": "assemble", "payload": { "tasks": [
+    { "type": "assemble", "payload": { "part": 1, "tasks": [
       { "mode": "translate_ko", "verse_id": "Matt.5.13",
         "blocks": ["너희는", "세상의", "소금이다"], "distractors": ["바다의", "설탕이다"],
         "ko_chunks": [{ "lemma": "the salt of the earth", "block_start": 1, "block_end": 2 }] }
     ] } },
+    ...,
     { "type": "recall", "payload": { "verse_id": "Matt.5.13" } },
     { "type": "transfer", "payload": { "target_lemma": "the salt of the earth", "idiom": true, "tasks": [
-      { "mode": "situation",
-        "choices_ko": ["늘 이웃을 돕는 분을 소개할 때", "음식이 싱겁다고 말할 때", "바닷가의 경치를 설명할 때"],
-        "answer_index": 0 },
-      { "mode": "cloze",
-        "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
+      { "mode": "situation", "choices_ko": ["늘 이웃을 돕는 분을 소개할 때", ...], "answer_index": 0 },
+      { "mode": "cloze", "text_with_blank": "Her parents help everyone. They are ____ ____ ____ ____ ____.",
         "answer_tokens": ["the", "salt", "of", "the", "earth"] }
-    ] } }
+    ] } },
+    { "type": "transfer", "payload": { "target_lemma": "no longer", "tasks": [...] } }
   ],
   "review": {
     "checklist_version": 2,
@@ -652,7 +639,7 @@ CREATE TABLE lesson_resume (         -- M5f, 마이그레이션 6. 중간에 나
    - 문제 검증(M5a): 단계가 순서대로 한 번씩 있는지, 단어 카드의 오답 보기가 3개 이상이고 겹치지 않는지, 정답 보기가 `ko_meaning`과 같은지, 뜻과 보기에 꼬리표가 없는지, `synonym`이나 `everyday_equivalent`로 이은 표현이 오답 보기나 오답 블록에 없는지, `~`가 든 표현에 `speech_text`가 있는지
    - 새 유형 검증(M5a): `translate_ko`가 절마다 하나씩 있는지, 한국어 블록을 이으면 공백과 문장부호를 빼고 `excerpt_ko`와 같은지, 오답 블록이 정답 블록과 겹치지 않는지, `accepted_orders`가 모든 블록을 한 번씩 쓰는지, `ko_chunks`의 범위와 표현이 맞는지, 영어 보기에 정답이나 동의 관계로 등록된 표현이 겹치지 않는지
    - 새 방식의 검증(M5c-2): 다섯 단계가 정한 순서로 있는지, `phrases`가 구간을 빈틈과 겹침 없이 덮는지, `find_in_verse` 표현의 청크가 구간 안에 있는지, `transfer`의 `tasks`가 1~2개이고 채점하는 문제가 있는지, 상황과 문장 고르기의 오답이 2개 이상이고 겹치지 않는지, 없앤 유형(`match`, `listen_build`, `word_bank`, `assemble`의 `cloze`)이 남아 있지 않은지
-   - 절 전체 검증(M5f): 토막이 1~3개이고 절을 빈틈과 겹침 없이 덮는지, 토막이 18단어를 넘지 않는지, 레슨 전체의 카드가 2~8개인지, 카드의 표현이 그 토막 안에 있는지, 토막마다 `translate_ko`가 하나 있고 블록이 토막의 해석과 같은지, 모든 단어에 뜻이 있는지, 끊어 읽는 덩어리가 토막의 경계를 넘지 않는지
+   - 절 전체 검증(M5f. 위에서 구간이라고 적은 검사는 토막 기준으로 바뀜): 절이 하나인지, 토막이 1~3개이고 절을 빈틈과 겹침 없이 덮는지, 토막이 18단어를 넘지 않는지, 레슨 전체의 카드가 2~8개인지, 카드의 표현이 그 토막 안에 있는지, 토막마다 `translate_ko`가 하나 있고 블록이 토막의 해석과 같은지, 모든 단어에 뜻이 있는지, 끊어 읽는 덩어리가 토막의 경계를 넘지 않는지
    - 함께 검사하는 것(M5a): `tokens`가 본문의 단어와 같은지, 한 주제 안에서 `seq`가 겹치지 않는지. 뜻과 보기에는 괄호를 쓰지 않는다. 꼬리표를 찾는 기준이 괄호이기 때문이다
    - 등록하지 않은 동의어는 빌드가 찾지 못한다. 검수 체크리스트로 확인한다
    - 승인 검증(M5a): 최종 승인이 없거나 해시가 다르면 빌드를 중단한다. 개발용 명령(`npm run build:content:dev`)만 이 검사와 `published` 검사를 건너뛰고, 만든 DB의 `meta`에 `unapproved`를 적는다. 배포용 빌드는 항상 검사한다
@@ -964,7 +951,7 @@ interface ExampleRequest {
 - AI 검수는 초안을 쓴 것과 분리된 실행으로 하고, 판단 이유와 의심스러운 곳을 적는다. 수정안은 반영하기 전에 다시 검사한다
 - 영어가 끝까지 애매한 문장은 쓰지 않거나, 그 문장만 영어를 잘하는 사람에게 묻는다
 - 구간 해석은 기존 한국어 번역본과 문장이 겹치지 않는지 대조한다
-- 예외(Q-57): 영어를 그대로 옮기면 거의 한 문장으로 정해지는 짧은 구간은 겹쳐도 된다. 번역본을 보고 옮기지 않고, 겹치는 번역본과 이유를 검수표에 적어 본인이 레슨마다 정한다. 지금은 마 5:13의 "너희는 세상의 소금이다." 하나다
+- 예외(Q-57): 영어를 그대로 옮기면 거의 한 문장으로 정해지는 짧은 구간은 겹쳐도 된다. 번역본을 보고 옮기지 않고, 겹치는 번역본과 이유를 검수표에 적어 본인이 레슨마다 정한다. 지금은 마 5:13의 첫 토막 "너희는 세상의 소금이다."와, 현대인의 성경과 7자("어떻게 다시 짜게")가 겹치는 둘째 토막이다
 - 한국 교회에서 자주 인용되는 구절을 후보에 보강한다. 현재 참고한 목록은 영어권 통계다
 - BSB는 하나님을 가리키는 대명사를 대문자(He, You)로 쓴다. 학습 설명에서 한 번 알려 준다
 - TTS로 재생한 표현과 구절을 직접 들어 보고 발음이 어색한 항목을 기록한다

@@ -32,17 +32,17 @@ const removeLesson = (lessonId: string) => {
   raw.close();
 };
 
-test('마친 구절을 최근 것부터, 학습한 구간과 내 번역으로 보여준다', async () => {
+test('마친 구절을 최근 것부터, 영어 절 전체와 내 번역으로 보여준다', async () => {
   await complete(GENESIS, day(10));
   await complete(MATTHEW, day(11), '너희는 세상의 소금이다');
   expect(await loadMyVerses(db)).toEqual([
     {
       lessonId: MATTHEW, verseId: 'Matt.5.13', translationKo: '너희는 세상의 소금이다', completedAt: day(11).toISOString(),
-      english: { translationId: 'engbsb', text: 'You are the salt of the earth.', isPartial: true },
+      english: { translationId: 'engbsb', text: expect.stringMatching(/^You are the salt .* by men\.$/) },
     },
     expect.objectContaining({
       lessonId: GENESIS,
-      english: expect.objectContaining({ translationId: 'engwebp', isPartial: false }),
+      english: { translationId: 'engwebp', text: 'In the beginning, God created the heavens and the earth.' },
     }),
   ]);
 });
@@ -106,11 +106,11 @@ describe('지난 구절', () => {
     expect(await pastLesson(day(13))).toBe(MATTHEW);
   });
 
-  test('구간과 내 번역만 있고 개역한글은 없으며, 점수와 복습에 남지 않는다', async () => {
+  test('영어와 내 번역만 있고 개역한글은 없으며, 점수와 복습에 남지 않는다', async () => {
     await complete(MATTHEW, day(10));
     const page = await loadPastVerse(db, GENESIS, day(11));
     expect(page).toMatchObject({
-      kind: 'past_verse', verseId: 'Matt.5.13', myTranslation: '내 번역', excerpt: { text: 'You are the salt of the earth.' },
+      kind: 'past_verse', verseId: 'Matt.5.13', myTranslation: '내 번역', excerpt: { isPartial: false },
     });
     expect(JSON.stringify(page)).not.toContain('소금이니');
     await markVerseShown(db, MATTHEW, 'Matt.5.13', day(11));
@@ -121,7 +121,7 @@ describe('지난 구절', () => {
 
 test('M5c-2의 기록에서 올라와도 학습 기록이 남고 모음은 비어 있다', async () => {
   await complete(GENESIS, day(10));
-  await db.execAsync('DROP TABLE lesson_event; DROP TABLE my_verse; PRAGMA user_version = 3;');
+  await db.execAsync('DROP TABLE lesson_resume; DROP TABLE lesson_event; DROP TABLE my_verse; PRAGMA user_version = 3;');
   const before = await db.getAllAsync('SELECT * FROM lesson_progress', []);
   await migrateUserDb(db);
   expect(await db.getAllAsync('SELECT * FROM lesson_progress', [])).toEqual(before);

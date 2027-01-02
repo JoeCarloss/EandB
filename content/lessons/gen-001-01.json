@@ -4,8 +4,7 @@
     "path_id": "comfort-courage",
     "seq": 1,
     "level": 1,
-    "title_ko": "맨 처음에",
-    "est_seconds": 240
+    "title_ko": "맨 처음에"
   },
   "verses": [
     {
@@ -13,8 +12,13 @@
       "translation_id": "engwebp",
       "text": "In the beginning, God created the heavens and the earth.",
       "tokens": ["In", "the", "beginning", "God", "created", "the", "heavens", "and", "the", "earth"],
-      "excerpt": { "token_start": 0, "token_end": 9 },
-      "excerpt_ko": "맨 처음에 하나님은 하늘과 땅을 만드셨다.",
+      "parts": [
+        { "token_start": 0, "token_end": 9, "excerpt_ko": "맨 처음에 하나님은 하늘과 땅을 만드셨다." }
+      ],
+      "glosses": [
+        { "token_start": 3, "token_end": 3, "ko_meaning": "하나님" },
+        { "token_start": 7, "token_end": 7, "ko_meaning": "~와, 그리고" }
+      ],
       "krv": "태초에 하나님이 천지를 창조하시니라",
       "audio_url": null
     }
@@ -49,13 +53,13 @@
     { "type": "decode", "payload": { "verse_id": "Gen.1.1", "min_listens": 1, "phrases": [
       { "token_start": 0, "token_end": 2 }, { "token_start": 3, "token_end": 4 }, { "token_start": 5, "token_end": 9 }
     ] } },
-    { "type": "warmup", "payload": { "allow_skip_known": true, "cards": [
+    { "type": "warmup", "payload": { "part": 1, "allow_skip_known": true, "cards": [
       { "lemma": "in the beginning", "mode": "audio_to_meaning", "choices_ko": ["처음에, 초기에", "결국, 마침내", "그동안, 그사이에", "갑자기, 느닷없이"], "answer_index": 0 },
       { "lemma": "create", "mode": "find_in_verse", "choices_ko": ["창조하다, 만들어 내다", "파괴하다, 부수다", "발견하다, 찾아내다", "나누다, 가르다"], "answer_index": 0 },
       { "lemma": "the heavens", "mode": "audio_to_meaning", "choices_ko": ["하늘", "바다", "무거운 것", "천사들"], "answer_index": 0 },
       { "lemma": "earth", "mode": "audio_to_meaning", "choices_ko": ["땅, 지구", "귀, 청각", "동쪽, 동양", "심장, 마음"], "answer_index": 0 }
     ] } },
-    { "type": "assemble", "payload": { "tasks": [
+    { "type": "assemble", "payload": { "part": 1, "tasks": [
       { "mode": "translate_ko", "verse_id": "Gen.1.1",
         "blocks": ["맨 처음에", "하나님은", "하늘과", "땅을", "만드셨다"],
         "distractors": ["바다를", "나누셨다"],

@@ -1,5 +1,5 @@
 import { cutExcerpt, cutPhrases, segmentVerse, splitWords } from '../segment-verse';
-import type { LessonChunk } from '../types';
+import type { Gloss, LessonChunk } from '../types';
 
 const chunk = (tokenStart: number, tokenEnd: number): LessonChunk => ({
   lexemeId: tokenStart,
@@ -13,6 +13,7 @@ const chunk = (tokenStart: number, tokenEnd: number): LessonChunk => ({
 const verse = {
   text: 'In the beginning, God created the heavens and the earth.',
   tokens: 'In the beginning God created the heavens and the earth'.split(' '),
+  glosses: [] as Gloss[],
 };
 
 test('표현을 나누고, 이으면 원문과 같다', () => {
@@ -25,6 +26,16 @@ test('표현을 나누고, 이으면 원문과 같다', () => {
   expect(segments.map((s) => s.text).join('')).toBe(verse.text);
 });
 
+test('배울 표현이 아닌 단어는 뜻만 붙이고, 공백과 문장부호에는 붙이지 않는다', () => {
+  const glosses = [{ koMeaning: '하나님', tokenStart: 3, tokenEnd: 3 }, { koMeaning: '~와', tokenStart: 7, tokenEnd: 7 }];
+  const segments = segmentVerse({ ...verse, chunks: [chunk(8, 9), chunk(0, 2), chunk(4, 4), chunk(5, 6)], glosses });
+  expect(segments.map((s) => s.text).join('')).toBe(verse.text);
+  expect(segments.filter((s) => s.gloss).map((s) => [s.text, s.gloss!.koMeaning, s.chunk])).toEqual([
+    ['God', '하나님', null], ['and', '~와', null],
+  ]);
+  expect(segments.filter((s) => !s.chunk && !s.gloss).map((s) => s.text.trim()).join('')).toBe(',.');
+});
+
 test('문장부호를 사이에 둔 표현과 겹치는 표현도 원문을 지킨다', () => {
   const segments = segmentVerse({ ...verse, chunks: [chunk(2, 3), chunk(3, 4)] });
   expect(segments.map((s) => s.text)).toEqual([
@@ -35,17 +46,15 @@ test('문장부호를 사이에 둔 표현과 겹치는 표현도 원문을 지�
 });
 
 test('본문에 없는 토큰이 있으면 실패한다', () => {
-  expect(() => segmentVerse({ text: 'a b', tokens: ['a', 'c'], chunks: [] })).toThrow('"c"');
+  expect(() => segmentVerse({ text: 'a b', tokens: ['a', 'c'], chunks: [], glosses: [] })).toThrow('"c"');
 });
 
 describe('구간 잘라 내기', () => {
   const cut = (text: string, tokens: string[], tokenStart: number, tokenEnd: number, chunks: LessonChunk[] = []) =>
-    cutExcerpt({
-      text, tokens, chunks, excerpt: { tokenStart, tokenEnd },
-    });
+    cutExcerpt({ text, tokens, chunks, glosses: [] }, { tokenStart, tokenEnd });
 
-  test('절 전체면 원문과 같다', () => {
-    expect(cut(verse.text, verse.tokens, 0, 9)).toMatchObject({
+  test('범위를 적지 않으면 절 전체이고 원문과 같다', () => {
+    expect(cutExcerpt({ ...verse, chunks: [] })).toMatchObject({
       before: '', text: verse.text, after: '', isPartial: false, tokens: verse.tokens,
     });
   });
@@ -71,13 +80,12 @@ describe('구간 잘라 내기', () => {
   });
 });
 
-test('끊어 읽을 덩어리로 나누고, 이으면 구간의 원문과 같다', () => {
-  const source = {
-    ...verse, id: 'Gen.1.1', translationId: 'engwebp', chunks: [], excerpt: { tokenStart: 3, tokenEnd: 9 }, excerptKo: '',
-  };
-  const phrases = cutPhrases(source, [{ tokenStart: 3, tokenEnd: 4 }, { tokenStart: 5, tokenEnd: 9 }]);
-  expect(phrases).toEqual(['God created ', 'the heavens and the earth.']);
-  expect(phrases.join('')).toBe(cutExcerpt(source).text);
+test('끊어 읽을 덩어리로 나누고, 이으면 원문과 같다', () => {
+  const phrases = cutPhrases(verse, [
+    { tokenStart: 0, tokenEnd: 2 }, { tokenStart: 3, tokenEnd: 4 }, { tokenStart: 5, tokenEnd: 9 },
+  ]);
+  expect(phrases).toEqual(['In the beginning, ', 'God created ', 'the heavens and the earth.']);
+  expect(phrases.join('')).toBe(verse.text);
 });
 
 test('단어마다 나누고, 이으면 원문과 같다', () => {

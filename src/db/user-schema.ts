@@ -90,6 +90,16 @@ CREATE TABLE lesson_event (
   created_at  TEXT NOT NULL
 );
 `,
+  // 6: 중간에 나간 레슨을 이어 하기 위한 기록. 마치면 지운다
+  `
+CREATE TABLE lesson_resume (
+  lesson_id   TEXT PRIMARY KEY,
+  kg_version  TEXT NOT NULL,         -- 콘텐츠가 바뀌면 이어 하지 않는다
+  parts_done  INTEGER NOT NULL,      -- 마친 토막 수
+  state       TEXT NOT NULL,         -- JSON. 마친 토막의 번역, 처음 답의 결과, 다시 풀 문제
+  updated_at  TEXT NOT NULL
+);
+`,
 ];
 
 /** 아직 적용하지 않은 변경만 순서대로 적용한다. 적용한 개수는 user_version에 남는다. */

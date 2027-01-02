@@ -12,16 +12,32 @@ export interface Lexeme {
   speech_text?: string;
 }
 
+/** 절을 나눈 토막. 토큰 위치는 절 전체 기준이고 끝을 포함한다. */
+export interface Part {
+  token_start: number;
+  token_end: number;
+  /** 토막의 자체 해석 */
+  excerpt_ko: string;
+}
+
+/** 카드로 배우지 않는 단어의 뜻. 본문의 단어를 누르면 보여준다. */
+export interface Gloss {
+  token_start: number;
+  /** 포함 범위 */
+  token_end: number;
+  ko_meaning: string;
+}
+
 export interface Verse {
   verse_id: string;
   translation_id: string;
   text: string;
   /** 절 전체의 토큰 */
   tokens: string[];
-  /** 학습할 구간. 토큰 위치는 절 전체 기준이고 끝을 포함한다. */
-  excerpt: { token_start: number; token_end: number };
-  /** 구간의 자체 해석 */
-  excerpt_ko: string;
+  /** 절 전체를 빈틈없이 나눈 토막. 짧은 절은 1개 */
+  parts: Part[];
+  /** 청크가 아닌 나머지 단어의 뜻 */
+  glosses: Gloss[];
   /** 개역한글 본문(절 전체) */
   krv: string;
   /** 영어와 개역한글이 어긋날 때의 보충 설명 */
@@ -83,8 +99,9 @@ export type Step =
         phrases?: { token_start: number; token_end: number }[];
       };
     }
-  | { type: 'warmup'; payload: { allow_skip_known: boolean; cards: WarmupCard[] } }
-  | { type: 'assemble'; payload: { tasks: TranslateTask[] } }
+  /** part는 몇 번째 토막인지(1부터) */
+  | { type: 'warmup'; payload: { part: number; allow_skip_known: boolean; cards: WarmupCard[] } }
+  | { type: 'assemble'; payload: { part: number; tasks: TranslateTask[] } }
   | { type: 'recall'; payload: { verse_id: string } }
   | { type: 'transfer'; payload: { target_lemma: string; idiom?: boolean; tasks: TransferTask[] } };
 

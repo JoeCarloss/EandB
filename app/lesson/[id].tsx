@@ -2,9 +2,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../../src/db/DatabaseProvider';
+import { loadResume } from '../../src/db/lesson-resume';
 import { loadPastVerse } from '../../src/db/my-verse';
 import { loadProfile } from '../../src/db/profile';
 import { LessonPlayer } from '../../src/lesson/LessonPlayer';
+import { findResumePoint, type ResumePoint } from '../../src/lesson/lesson-flow';
 import { loadLesson } from '../../src/lesson/load-lesson';
 import type { Lesson } from '../../src/lesson/types';
 import { FallbackGenerator } from '../../src/slm/example-generator';
@@ -15,15 +17,18 @@ export default function LessonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const db = useDatabase();
-  const [loaded, setLoaded] = useState<{ lesson: Lesson; silentMode: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<{ lesson: Lesson; resume: ResumePoint | null; silentMode: boolean } | null>(null);
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     const load = async () => {
       const lesson = await loadLesson(db, new FallbackGenerator(db), id);
-      const past = await loadPastVerse(db, id, new Date());
+      const saved = await loadResume(db, id);
+      const resume = saved && findResumePoint(lesson.pages, saved);
+      // 이어 할 때는 지난 구절을 다시 내지 않는다.
+      const past = resume ? null : await loadPastVerse(db, id, new Date());
       if (past) lesson.pages.unshift(past);
-      setLoaded({ lesson, silentMode: (await loadProfile(db))?.silentMode ?? false });
+      setLoaded({ lesson, resume, silentMode: (await loadProfile(db))?.silentMode ?? false });
     };
     load().catch(setError);
   }, [db, id]);

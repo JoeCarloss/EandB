@@ -2,7 +2,7 @@ import type { Db } from '../db/types';
 import type { ExampleGenerator } from '../slm/example-generator';
 import { parseStep, type Step } from './parse-step';
 import { cutExcerpt, cutPhrases } from './segment-verse';
-import type { Lesson, LessonChunk, LessonPage, LessonVerse, Register, TodayVerse } from './types';
+import type { Gloss, Lesson, LessonChunk, LessonPage, LessonVerse, Register, TodayVerse } from './types';
 
 interface VerseRow {
   id: string;
@@ -10,16 +10,13 @@ interface VerseRow {
   textId: number;
   text: string;
   tokensJson: string;
-  tokenStart: number;
-  tokenEnd: number;
   excerptKo: string;
 }
 
 async function loadVerses(db: Db, lessonId: string): Promise<Map<string, LessonVerse>> {
   const rows = await db.getAllAsync<VerseRow>(
     `SELECT lv.verse_id AS id, lv.translation_id AS translationId, t.id AS textId, t.text,
-            t.tokens_json AS tokensJson, lv.token_start AS tokenStart, lv.token_end AS tokenEnd,
-            lv.excerpt_ko AS excerptKo
+            t.tokens_json AS tokensJson, lv.excerpt_ko AS excerptKo
      FROM content.lesson_verse lv
      JOIN content.verse_text t ON t.verse_id = lv.verse_id AND t.translation_id = lv.translation_id
      WHERE lv.lesson_id = ? ORDER BY lv.seq`,
@@ -34,13 +31,24 @@ async function loadVerses(db: Db, lessonId: string): Promise<Map<string, LessonV
        WHERE c.verse_text_id = ? ORDER BY c.token_start`,
       [row.textId],
     );
+    const parts = await db.getAllAsync<LessonVerse['parts'][number]>(
+      `SELECT token_start AS tokenStart, token_end AS tokenEnd, excerpt_ko AS excerptKo
+       FROM content.lesson_part WHERE lesson_id = ? AND verse_id = ? ORDER BY seq`,
+      [lessonId, row.id],
+    );
+    const glosses = await db.getAllAsync<Gloss>(
+      `SELECT ko_meaning AS koMeaning, token_start AS tokenStart, token_end AS tokenEnd
+       FROM content.lesson_gloss WHERE lesson_id = ? AND verse_id = ? ORDER BY token_start`,
+      [lessonId, row.id],
+    );
     verses.set(row.id, {
       id: row.id,
       translationId: row.translationId,
       text: row.text,
       tokens: JSON.parse(row.tokensJson) as string[],
-      excerpt: { tokenStart: row.tokenStart, tokenEnd: row.tokenEnd },
       excerptKo: row.excerptKo,
+      parts,
+      glosses,
       chunks: chunks.map((chunk) => ({ ...chunk, isCore: chunk.isCore === 1 })),
     });
   }
@@ -113,24 +121,34 @@ export async function loadLesson(
     if (!row) throw new Error(`표현 ${lexemeId}이 없음`);
     return row;
   };
-  const versePart = (id: string) => {
+  /** 절 전체 */
+  const wholeVerse = (id: string) => {
     const verse = verseOf(id);
     return { verseId: id, translationId: verse.translationId, excerpt: cutExcerpt(verse) };
   };
-  /** 구간에 이 표현이 나오는 구절. 빌드가 있는지 검사한다. */
-  const findVerse = (lexemeId: number) => {
-    const found = [...verses.keys()].map(versePart).find(({ excerpt }) => excerpt.chunks.some((c) => c.lexemeId === lexemeId));
-    if (!found) throw new Error(`표현 ${lexemeId}이 구간에 없음`);
-    return found;
+  /** 절의 토막 하나. part는 1부터 센다. */
+  const versePart = (id: string, part: number) => {
+    const range = verseOf(id).parts[part - 1];
+    if (!range) throw new Error(`구절 "${id}"에 ${part}번째 토막이 없음`);
+    return { ...wholeVerse(id), excerpt: cutExcerpt(verseOf(id), range), excerptKo: range.excerptKo };
+  };
+  /** 이 표현이 나오는 토막. 빌드가 있는지 검사한다. */
+  const findVerse = (lexemeId: number, part: number) => {
+    const found = [...verses.keys()]
+      .map((id) => versePart(id, part))
+      .find(({ excerpt }) => excerpt.chunks.some((chunk) => chunk.lexemeId === lexemeId));
+    if (!found) throw new Error(`표현 ${lexemeId}이 토막에 없음`);
+    const { verseId, translationId, excerpt } = found;
+    return { verseId, translationId, excerpt };
   };
 
   const toPages = async (step: Step): Promise<LessonPage[]> => {
     switch (step.type) {
       case 'decode': {
-        const part = versePart(step.verseId);
-        const pages: LessonPage[] = [{ kind: 'decode', ...part, minListens: step.minListens }];
+        const verse = wholeVerse(step.verseId);
+        const pages: LessonPage[] = [{ kind: 'decode', ...verse, minListens: step.minListens }];
         if (step.phrases.length > 0) {
-          pages.push({ kind: 'phrases', ...part, phrases: cutPhrases(verseOf(step.verseId), step.phrases) });
+          pages.push({ kind: 'phrases', ...verse, phrases: cutPhrases(verseOf(step.verseId), step.phrases) });
         }
         return pages;
       }
@@ -145,19 +163,19 @@ export async function loadLesson(
               case 'audio_to_word':
                 return { kind: 'warmup_word', ...common, koMeaning, choices: wordChoices, answerIndex };
               case 'find_in_verse':
-                return { kind: 'find_in_verse', ...common, koMeaning, ...findVerse(lexemeId) };
+                return { kind: 'find_in_verse', ...common, koMeaning, ...findVerse(lexemeId, step.part) };
             }
           }),
         );
       case 'assemble':
         return step.tasks.map((task) => ({
           kind: 'translate_ko',
+          part: step.part,
           ...task,
-          ...versePart(task.verseId),
-          excerptKo: verseOf(task.verseId).excerptKo,
+          ...versePart(task.verseId, step.part),
         }));
       case 'recall':
-        return [{ kind: 'recall', ...versePart(step.verseId), excerptKo: verseOf(step.verseId).excerptKo }];
+        return [{ kind: 'recall', ...wholeVerse(step.verseId), excerptKo: verseOf(step.verseId).excerptKo }];
       case 'transfer': {
         const { lexemeId, isIdiom, tasks } = step;
         const { lemma, koMeaning } = await wordOf(lexemeId);

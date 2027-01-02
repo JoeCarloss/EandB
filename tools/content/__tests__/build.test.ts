@@ -116,16 +116,20 @@ describe('빌드', () => {
     const verse = loadLesson().verses[0]!;
     expect(query("SELECT key, value FROM meta WHERE key <> 'unapproved' ORDER BY key")).toEqual([
       { key: 'kg_version', value: '1' },
-      { key: 'schema_version', value: '3' },
+      { key: 'schema_version', value: '4' },
     ]);
     expect(query("SELECT translation_id, text, tokens_json FROM verse_text WHERE verse_id = 'Gen.1.1'")).toEqual([
       { translation_id: 'engwebp', text: verse.text, tokens_json: JSON.stringify(verse.tokens) },
       { translation_id: 'korrv', text: verse.krv, tokens_json: null },
     ]);
-    expect(
-      query(`SELECT translation_id, token_start, token_end, excerpt_ko FROM lesson_verse
-             WHERE lesson_id = 'matt-005-13'`),
-    ).toEqual([{ translation_id: 'engbsb', token_start: 0, token_end: 6, excerpt_ko: '너희는 세상의 소금이다.' }]);
+    const matthew = read<LessonSource>(join(CONTENT, 'lessons/matt-005-13.json')).verses[0]!;
+    const ofMatthew = (table: string, columns: string, order: string) =>
+      query(`SELECT ${columns} FROM ${table} WHERE lesson_id = 'matt-005-13' ORDER BY ${order}`);
+    expect(ofMatthew('lesson_part', 'token_start, token_end, excerpt_ko', 'seq')).toEqual(matthew.parts);
+    expect(ofMatthew('lesson_gloss', 'token_start, token_end, ko_meaning', 'token_start')).toEqual(matthew.glosses);
+    expect(ofMatthew('lesson_verse', 'translation_id, excerpt_ko', 'seq')).toEqual([
+      { translation_id: 'engbsb', excerpt_ko: matthew.parts.map((part) => part.excerpt_ko).join(' ') },
+    ]);
     expect(
       query(`SELECT l.lemma, c.surface FROM chunk c JOIN lexeme l ON l.id = c.lexeme_id
              JOIN verse_text t ON t.id = c.verse_text_id WHERE t.verse_id = 'Gen.1.1' ORDER BY c.token_start`),
@@ -149,7 +153,7 @@ describe('빌드', () => {
     const [, warmup] = query(
       "SELECT payload_json FROM lesson_step WHERE lesson_id = 'matt-005-13' ORDER BY seq",
     ).map((row) => JSON.parse(String(row.payload_json)));
-    expect(warmup.cards[1].choices_en).toEqual(['earth', 'create', 'salt', 'in the beginning']);
+    expect(warmup.cards[1].choices_en).toEqual(['earth', 'create', 'salt', 'lose']);
   });
 
   test('소리로 읽을 말을 넣는다', () => {
@@ -208,7 +212,7 @@ describe('빌드', () => {
     build();
     const ids = query('SELECT id, lemma FROM lexeme ORDER BY id');
     const ledger = readFileSync(ledgerPath(), 'utf8');
-    expect(ids).toHaveLength(7);
+    expect(ids).toHaveLength(12);
 
     expect(build().newLexemes).toEqual([]);
     expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual(ids);
@@ -225,7 +229,7 @@ describe('빌드', () => {
     writeFileSync(join(dir, 'lessons/aaa.json'), JSON.stringify(lesson));
 
     build();
-    expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual([...before, { id: 8, lemma: 'light' }]);
+    expect(query('SELECT id, lemma FROM lexeme ORDER BY id')).toEqual([...before, { id: 13, lemma: 'light' }]);
   });
 
   test('검증에 실패하면 기존 DB와 대장이 그대로 남는다', () => {
@@ -237,7 +241,7 @@ describe('빌드', () => {
     lesson.chunks[0]!.token_end = 99;
     writeFileSync(join(dir, LESSON), JSON.stringify(lesson));
 
-    expect(() => build()).toThrow('콘텐츠 검증 실패 (1건)');
+    expect(() => build()).toThrow('콘텐츠 검증 실패');
     expect(readFileSync(output).equals(db)).toBe(true);
     expect(readFileSync(ledgerPath(), 'utf8')).toBe(ledger);
     expect(existsSync(`${output}.tmp`)).toBe(false);

@@ -8,6 +8,7 @@ const LEARNING_TABLES = [
   'daily_activity',
   'my_verse',
   'lesson_event',
+  'lesson_resume',
 ];
 
 /** 학습 기록과 나의 말씀 모음을 모두 지운다. 프로필과 알림 설정은 그대로 둔다. 되돌릴 수 없다. */

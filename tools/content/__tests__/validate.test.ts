@@ -21,6 +21,8 @@ const reference: Reference = {
 type PayloadOf<T extends Step['type']> = Extract<Step, { type: T }>['payload'];
 const payload = <T extends Step['type']>(lesson: LessonSource, type: T) =>
   lesson.steps.find((step) => step.type === type)!.payload as PayloadOf<T>;
+const part = (lesson: LessonSource, index = 0) => lesson.verses[0]!.parts[index]!;
+const glosses = (lesson: LessonSource) => lesson.verses[0]!.glosses;
 const cards = (lesson: LessonSource) => payload(lesson, 'warmup').cards;
 const translation = (lesson: LessonSource) => payload(lesson, 'assemble').tasks[0]!;
 const phrases = (lesson: LessonSource) => payload(lesson, 'decode').phrases!;
@@ -54,7 +56,8 @@ test.each<[string, Break, RegExp]>([
   ['transfer 표현에 예문이 없음', (l) => { l.usage_examples = []; }, /예문이 없음/],
   ['warmup 카드의 lemma가 없음', (l) => { cards(l)[0]!.lemma = 'x'; }, /lemma "x"/],
   ['warmup 카드가 1개', (l) => { cards(l).splice(1); }, /카드가 1개/],
-  ['warmup 카드가 6개', (l) => { cards(l).push(...cards(l).slice(0, 2)); }, /카드가 6개/],
+  ['warmup 카드가 9개', (l) => { cards(l).push(...cards(l), cards(l)[0]!); }, /카드가 9개/],
+  ['같은 표현의 카드가 두 번 나옴', (l) => { cards(l).push(cards(l)[0]!); }, /카드가 두 번 나옴/],
   ['핵심 표현에 warmup 카드가 없음', (l) => { cards(l).splice(3); }, /"earth"에 복습에 쓸 warmup 카드가 없음/],
   ['스텝이 없는 구절을 참조', (l) => { payload(l, 'decode').verse_id = 'Gen.1.2'; }, /구절 "Gen.1.2"/],
   // 본문
@@ -64,9 +67,19 @@ test.each<[string, Break, RegExp]>([
   ['원본에 없는 절', (l) => { l.verses[0]!.verse_id = 'Gen.1.99'; }, /원본에 이 절이 없음/],
   ['쓸 수 없는 영어 번역본', (l) => { l.verses[0]!.translation_id = 'engkjv'; }, /"engkjv"을 쓸 수 없음/],
   ['tokens가 본문과 다름', (l) => { l.verses[0]!.tokens[3] = 'god'; }, /tokens가 본문의 단어와 다름/],
-  ['구간이 문장을 벗어남', (l) => { l.verses[0]!.excerpt.token_end = 10; }, /구간 0~10/],
-  ['구간 해석이 없음', (l) => { l.verses[0]!.excerpt_ko = ' '; }, /excerpt_ko/],
-  ['핵심 청크가 구간 밖', (l) => { l.verses[0]!.excerpt.token_end = 6; }, /핵심 청크 "the earth"가 구간 밖/],
+  ['구절이 둘임', (l) => { l.verses.push(l.verses[0]!); }, /구절이 2개임/],
+  // 토막과 단어의 뜻
+  ['토막이 문장을 벗어남', (l) => { part(l).token_end = 10; }, /1번째 토막 0~10가 잘못됨/],
+  ['토막이 없음', (l) => { l.verses[0]!.parts = []; }, /토막이 0개임/],
+  ['토막이 4개', (l) => { l.verses[0]!.parts = [0, 1, 2, 3].map(() => part(l)); }, /토막이 4개임/],
+  ['토막의 해석이 없음', (l) => { part(l).excerpt_ko = ' '; }, /excerpt_ko/],
+  ['토막이 절의 처음부터 시작하지 않음', (l) => { part(l).token_start = 1; }, /1번째 토막이 앞과 이어지지 않음 \(0부터/],
+  ['토막이 절의 끝에 못 미침', (l) => { part(l).token_end = 8; }, /토막이 절의 끝 9에 맞지 않음/],
+  ['청크가 토막 밖', (l) => { part(l).token_end = 6; }, /청크 "the earth"가 한 토막 안에 있지 않음/],
+  ['뜻이 없는 단어가 있음', (l) => { glosses(l).pop(); }, /뜻을 볼 수 없는 단어가 있음: and\(7\)/],
+  ['단어 뜻의 범위가 잘못됨', (l) => { glosses(l)[1]!.token_end = 10; }, /단어 뜻의 범위 7~10/],
+  ['단어 뜻이 청크와 겹침', (l) => { glosses(l)[1]!.token_end = 8; }, /단어 뜻 "and the"이 다른 뜻이나 청크와 겹침/],
+  ['단어 뜻이 비어 있음', (l) => { glosses(l)[0]!.ko_meaning = ' '; }, /단어 "God"의 뜻이 비어 있음/],
   // 레슨 정보와 표현
   ['등급이 범위 밖', (l) => { l.lesson.level = 4; }, /등급 4/],
   ['예문의 등급이 범위 밖', (l) => { l.usage_examples[0]!.level = 0; }, /등급 0/],
@@ -74,9 +87,10 @@ test.each<[string, Break, RegExp]>([
   ['뜻에 꼬리표가 있음', (l) => { l.lexemes[2]!.ko_meaning = '하늘 (문어적 표현)'; }, /뜻 "하늘 \(문어적 표현\)"에 꼬리표/],
   ['~가 든 표현에 speech_text가 없음', (l) => { l.lexemes.push({ lemma: 'set ~ free', kind: 'chunk', ko_meaning: '놓아주다' }); }, /"set ~ free"에 소리로 읽을/],
   // 단계와 보기
-  ['단계가 빠짐', (l) => { l.steps.pop(); }, /순서로 한 번씩/],
-  ['단계의 순서가 바뀜', (l) => { l.steps.reverse(); }, /순서로 한 번씩/],
-  ['단계가 두 번 나옴', (l) => { l.steps.push(l.steps[3]!); }, /순서로 한 번씩/],
+  ['단계가 빠짐', (l) => { l.steps.pop(); }, /순서가 아님/],
+  ['단계의 순서가 바뀜', (l) => { l.steps.reverse(); }, /순서가 아님/],
+  ['단계가 두 번 나옴', (l) => { l.steps.push(l.steps[3]!); }, /순서가 아님/],
+  ['없는 토막의 단계', (l) => { payload(l, 'assemble').part = 2; }, /순서가 아님/],
   ['오답 보기가 2개', (l) => { cards(l)[0]!.choices_ko.pop(); }, /카드 "in the beginning": 오답 보기가 2개/],
   ['보기가 겹침', (l) => { cards(l)[0]!.choices_ko[2] = '결국, 마침내'; }, /보기가 겹침/],
   ['정답이 뜻과 다름', (l) => { cards(l)[2]!.choices_ko[0] = '천국'; }, /정답 "천국"가 뜻 "하늘"과 다름/],
@@ -90,11 +104,11 @@ test.each<[string, Break, RegExp]>([
   // 끊어 읽기
   ['덩어리 사이가 빔', (l) => { phrases(l)[1]!.token_start = 4; }, /덩어리 4~4가 앞과 이어지지 않음/],
   ['덩어리가 겹침', (l) => { phrases(l)[1]!.token_start = 2; }, /덩어리 2~4가 앞과 이어지지 않음/],
-  ['덩어리가 구간의 끝에 못 미침', (l) => { phrases(l).pop(); }, /구간의 끝 9에 맞지 않음/],
+  ['덩어리가 구간의 끝에 못 미침', (l) => { phrases(l).pop(); }, /덩어리가 절의 끝 9에 맞지 않음/],
   ['덩어리가 하나', (l) => { phrases(l).splice(0, 3, { token_start: 0, token_end: 9 }); }, /덩어리가 2개 이상/],
   // 표현 찾기
-  ['찾을 표현이 구간에 없음', (l) => { l.chunks.splice(1, 1); }, /카드 "create": 구간 안에 찾을 청크가 없음/],
-  ['찾을 표현과 뜻이 같은 표현이 구간에 있음', (l) => { l.relations.push({ from: 'create', to: 'earth', type: 'synonym' }); }, /뜻이 같은 "earth"가 있어 정답이 둘임/],
+  ['카드의 표현이 토막에 없음', (l) => { l.chunks.splice(1, 1); }, /카드 "create": 배우는 토막에 이 표현의 청크가 없음/],
+  ['찾을 표현과 뜻이 같은 표현이 토막에 있음', (l) => { l.relations.push({ from: 'create', to: 'earth', type: 'synonym' }); }, /뜻이 같은 "earth"가 있어 정답이 둘임/],
   // 써 보기
   ['문장의 오답이 1개', (l) => { transfer(l, 'usage').choices.pop(); }, /문장 고르기: 오답 보기가 1개/],
   ['문장의 정답이 0번이 아님', (l) => { transfer(l, 'usage').answer_index = 2; }, /문장 고르기: 정답은 0번/],
@@ -106,14 +120,15 @@ test.each<[string, Break, RegExp]>([
   ['없는 활동', (l) => { (transfer(l, 'speak') as { mode: string }).mode = 'typing'; }, /transfer: 쓸 수 없는 문제 유형 "typing"/],
   // 한국어로 번역하기
   ['한국어로 번역하기가 없음', (l) => { payload(l, 'assemble').tasks.pop(); }, /한국어로 번역하기가 0개/],
-  ['블록을 이으면 해석과 다름', (l) => { translation(l).blocks[4] = '지으셨다'; }, /구간 해석 .*와 다름/],
+  ['블록을 이으면 해석과 다름', (l) => { translation(l).blocks[4] = '지으셨다'; }, /토막의 해석 .*와 다름/],
   ['한국어 오답 블록이 없음', (l) => { translation(l).distractors = []; }, /한국어 오답 블록이 없음/],
   ['한국어 오답 블록이 정답과 같음', (l) => { translation(l).distractors.push('땅을.'); }, /오답 블록 "땅을."가 정답 블록과 같음/],
-  ['한국어 오답 블록이 표현의 뜻과 같음', (l) => { translation(l).distractors.push('지구를'); }, /오답 블록 "지구를"가 구간의 표현과 뜻이 같음/],
+  ['한국어 오답 블록이 표현의 뜻과 같음', (l) => { translation(l).distractors.push('지구를'); }, /오답 블록 "지구를"가 토막의 표현과 뜻이 같음/],
+  ['한국어 오답 블록이 단어 뜻과 같음', (l) => { glosses(l)[0]!.ko_meaning = '신'; translation(l).distractors.push('신은'); }, /오답 블록 "신은"가 토막의 표현과 뜻이 같음/],
   ['다른 어순에 블록이 빠짐', (l) => { translation(l).accepted_orders = [[1, 0, 2, 3]]; }, /accepted_orders \[1,0,2,3\]/],
   ['다른 어순에 블록이 두 번 나옴', (l) => { translation(l).accepted_orders = [[0, 0, 2, 3, 4]]; }, /accepted_orders/],
   ['ko_chunks의 범위가 잘못됨', (l) => { translation(l).ko_chunks[0]!.block_end = 5; }, /블록 범위 0~5/],
-  ['ko_chunks가 핵심 표현이 아님', (l) => { translation(l).ko_chunks[0]!.lemma = 'the sky'; }, /"the sky"가 이 구절의 핵심 표현이 아님/],
+  ['ko_chunks가 핵심 표현이 아님', (l) => { translation(l).ko_chunks[0]!.lemma = 'the sky'; }, /"the sky"가 이 토막의 핵심 표현이 아님/],
 ])('%s', (_name, breakIt, message) => {
   expect(errorsAfter(genesis, breakIt)).toContainEqual(expect.stringMatching(message));
 });
@@ -122,18 +137,31 @@ test.each<[string, Break, RegExp]>([
   ['영어 보기가 부족함', (l) => { cards(l)[1]!.choices_en = ['earth', 'ear']; }, /영어 보기: 오답 보기가 1개/],
   ['영어 보기의 정답이 표현과 다름', (l) => { cards(l)[1]!.choices_en![0] = 'the earth'; }, /정답이 표현과 다름/],
   ['영어 보기에 동의어가 있음', (l) => { addSynonym(l, 'earth', 'ground', '지면'); cards(l)[1]!.choices_en![1] = 'ground'; }, /영어 보기: "ground"/],
-  ['영어 보기를 고를 표현이 부족함', (l) => { delete cards(l)[1]!.choices_en; }, /영어 보기: 오답 보기가 2개/],
   ['상황의 오답이 1개', (l) => { transfer(l, 'situation').choices_ko.splice(2); }, /상황 고르기: 오답 보기가 1개/],
   ['상황의 정답이 0번이 아님', (l) => { transfer(l, 'situation').answer_index = 1; }, /상황 고르기: 정답은 0번/],
   ['상황이 겹침', (l) => { const { choices_ko: c } = transfer(l, 'situation'); c[2] = c[1]!; }, /상황 고르기: 보기가 겹침/],
-  ['끊어 읽기가 구간을 넘어감', (l) => { phrases(l)[1]!.token_end = 7; }, /구간의 끝 6에 맞지 않음/],
-])('구간 레슨: %s', (_name, breakIt, message) => {
+  ['토막 사이가 빔', (l) => { part(l, 1).token_start = 8; }, /2번째 토막이 앞과 이어지지 않음 \(7부터/],
+  ['토막이 겹침', (l) => { part(l, 1).token_start = 6; }, /2번째 토막이 앞과 이어지지 않음 \(7부터/],
+  ['토막이 18단어를 넘음', (l) => { part(l, 1).token_end = 25; }, /2번째 토막이 19단어임/],
+  ['단어 뜻이 토막의 경계를 넘음', (l) => { glosses(l)[0]!.token_start = 20; glosses(l)[0]!.token_end = 21; }, /단어 뜻 "again It"이 한 토막 안에 있지 않음/],
+  ['끊어 읽기가 토막의 경계를 넘음', (l) => { phrases(l)[1]!.token_end = 7; phrases(l)[2]!.token_start = 8; }, /덩어리 2~7가 토막의 경계를 넘음/],
+  ['카드를 다른 토막에서 배움', (l) => { cards(l).push(...(l.steps[3]!.payload as PayloadOf<'warmup'>).cards.splice(0, 1)); }, /카드 "lose": 배우는 토막에 이 표현의 청크가 없음/],
+  ['토막의 번역이 빠짐', (l) => { l.steps.splice(4, 1); }, /순서가 아님/],
+  ['토막의 순서가 바뀜', (l) => { [l.steps[2], l.steps[4]] = [l.steps[4]!, l.steps[2]!]; }, /순서가 아님/],
+  ['다른 토막의 번역', (l) => { (l.steps[4]!.payload as PayloadOf<'assemble'>).tasks = payload(l, 'assemble').tasks; }, /토막의 해석 "하지만 .*와 다름/],
+  ['써 보기가 세 번', (l) => { l.steps.push(l.steps.at(-1)!); }, /순서가 아님/],
+  ['같은 표현을 두 번 써 봄', (l) => { l.steps[l.steps.length - 1] = l.steps.at(-2)!; }, /써 보기\(transfer\)에 같은 표현이 두 번/],
+])('토막이 셋인 레슨: %s', (_name, breakIt, message) => {
   expect(errorsAfter(matthew, breakIt)).toContainEqual(expect.stringMatching(message));
 });
 
-test('카드 2개와 5개는 허용한다', () => {
-  expect(errorsAfter(matthew, (l) => { cards(l).splice(1, 1); })).toEqual([]);
-  expect(errorsAfter(genesis, (l) => { cards(l).push(cards(l)[0]!); })).toEqual([]);
+test('카드로 배울 표현이 없는 토막은 warmup을 뺄 수 있다', () => {
+  const withoutCards: Break = (l) => {
+    l.steps.splice(3, 1);
+    for (const chunk of l.chunks) if (['lose', 'savor'].includes(chunk.lemma)) chunk.is_core = false;
+    (l.steps[3]!.payload as PayloadOf<'assemble'>).tasks[0]!.ko_chunks = [];
+  };
+  expect(errorsAfter(matthew, withoutCards)).toEqual([]);
 });
 
 test('같은 레슨 ID, 같은 순서, 다르게 정의한 표현을 찾는다', () => {
@@ -160,8 +188,8 @@ test('본문을 단어로 나눈다', () => {
 
 test('영어 오답 보기를 고를 때 뜻이 겹치는 표현을 뺀다', () => {
   const graph = buildGraph([genesis(), matthew()]);
-  expect(pickWrongWords('the heavens', graph)).toEqual(['in the beginning', 'create', 'earth']);
-  expect(pickWrongWords('earth', graph)).toEqual(['create', 'salt', 'in the beginning']);
+  expect(pickWrongWords('the heavens', graph)).toEqual(['in the beginning', 'no longer', 'good for']);
+  expect(pickWrongWords('earth', graph)).toEqual(['create', 'salt', 'lose']);
 });
 
 describe('승인', () => {

@@ -14,6 +14,20 @@ export interface LessonChunk {
   isCore: boolean;
 }
 
+/** 카드로 배우지 않는 단어의 뜻. 점수와 복습에 쓰지 않는다. */
+export interface Gloss {
+  koMeaning: string;
+  tokenStart: number;
+  /** 포함 범위 */
+  tokenEnd: number;
+}
+
+/** 절을 나눈 토막. 절 전체 기준이고 끝을 포함한다. */
+export interface VerseRange {
+  tokenStart: number;
+  tokenEnd: number;
+}
+
 export interface LessonVerse {
   id: string;
   /** 'engbsb' | 'engwebp' */
@@ -21,23 +35,26 @@ export interface LessonVerse {
   /** 영어 원문(절 전체). 고치지 않고 그대로 표시한다. */
   text: string;
   tokens: string[];
-  /** 학습할 구간. 절 전체 기준이고 끝을 포함한다. */
-  excerpt: { tokenStart: number; tokenEnd: number };
-  /** 구간의 자체 해석 */
+  /** 절 전체의 자체 해석 */
   excerptKo: string;
+  /** 차례로 배울 토막과 그 해석 */
+  parts: (VerseRange & { excerptKo: string })[];
   chunks: LessonChunk[];
+  /** 청크와 합치면 모든 단어의 뜻이 있다. */
+  glosses: Gloss[];
 }
 
-/** 절에서 잘라 낸 학습 구간. 토큰 위치는 구간의 처음부터 센다. */
+/** 절 전체 또는 토막 하나. 토큰 위치는 text의 처음부터 센다. */
 export interface LessonExcerpt {
   /** before + text + after는 절의 원문과 같다. */
   before: string;
   text: string;
   after: string;
-  /** 구간이 절의 일부인가 */
+  /** 절의 일부인가 */
   isPartial: boolean;
   tokens: string[];
   chunks: LessonChunk[];
+  glosses: Gloss[];
 }
 
 /** 한국어 블록의 범위가 어느 표현의 번역인가. 위치는 blocks 기준이고 끝을 포함한다. */
@@ -86,14 +103,15 @@ export type LessonPage =
   | ({ kind: 'past_verse'; lessonId: string; myTranslation: string } & VersePart)
   // 만나기
   | ({ kind: 'decode'; minListens: number } & VersePart)
-  /** 이으면 구간의 원문과 같다. */
+  /** 이으면 절의 원문과 같다. */
   | ({ kind: 'phrases'; phrases: string[] } & VersePart)
   // 알아가기
   | ({ kind: 'warmup'; canSkip: boolean } & Word & Choices)
   | ({ kind: 'warmup_word'; koMeaning: string; canSkip: boolean } & Word & Choices)
   | ({ kind: 'find_in_verse'; koMeaning: string; canSkip: boolean } & Word & VersePart)
   // 옮기기
-  | ({ kind: 'translate_ko'; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] } & VersePart)
+  /** part는 몇 번째 토막인지(1부터). excerpt와 excerptKo는 그 토막의 것이다. */
+  | ({ kind: 'translate_ko'; part: number; excerptKo: string; blocks: string[]; distractors: string[]; acceptedOrders: number[][]; koChunks: KoreanChunk[] } & VersePart)
   // 새기기
   | ({ kind: 'recall'; excerptKo: string } & VersePart)
   // 써 보기

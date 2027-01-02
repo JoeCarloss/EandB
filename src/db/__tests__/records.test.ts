@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { logLessonEvent } from '../lesson-event';
+import { saveResume } from '../lesson-resume';
 import { loadHome } from '../overview';
 import { loadProfile, saveProfile } from '../profile';
 import { completeLesson, recordLessonAnswers, startLesson } from '../progress';
@@ -99,6 +100,8 @@ test('초기화하면 학습 기록을 모두 지우고 프로필, 앱 상태, �
   await completeLesson(db, GENESIS, 100, [{ verseId: 'Gen.1.1', translationKo: '내 번역' }], day(10));
   await completeReview(db, day(11));
   await logLessonEvent(db, { lessonId: GENESIS, sessionId: 's1', event: 'started', step: null }, day(10));
+
+  await saveResume(db, GENESIS, { partsDone: 1, translations: {}, results: [], retries: [] }, day(10));
 
   await resetLearning(db);
   const kept = ['user_profile', 'app_state', 'installed_asset'];

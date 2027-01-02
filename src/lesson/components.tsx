@@ -24,7 +24,7 @@ export function BibleLabel({ translationId, isPartial = false }: { translationId
   return <Text style={styles.sourceLabel}>{parts.filter(Boolean).join(' · ')}</Text>;
 }
 
-/** 절 전체를 원문 그대로 보여주고, 배우는 구간이 일부이면 나머지를 흐리게 한다. */
+/** 절 전체를 원문 그대로 보여주고, 토막이면 그 토막을 강조하고 나머지를 흐리게 한다. */
 export function VerseText({ excerpt, children }: { excerpt: LessonExcerpt; children?: ReactNode }) {
   return (
     <Text style={styles.verse}>
@@ -164,6 +164,9 @@ export function CheckFooter({
   );
 }
 
+/** 블록이 이보다 많으면 답이 세 줄이 된다. 놓는 동안 아래 블록이 밀리지 않도록 자리를 미리 잡는다. */
+const MANY_TILES = 8;
+
 /** 단어 블록. 고른 블록은 답안 칸으로 옮겨지고, 다시 누르면 돌아온다. */
 export function WordTiles({
   words,
@@ -190,7 +193,7 @@ export function WordTiles({
   );
   return (
     <>
-      <View accessibilityLabel="답안" style={styles.answerArea}>
+      <View accessibilityLabel="답안" style={[styles.answerArea, words.length > MANY_TILES && styles.largeAnswerArea]}>
         {selected.map((index) => tile(index, () => onChange(selected.filter((other) => other !== index))))}
       </View>
       <View style={styles.tiles}>
@@ -223,6 +226,7 @@ const styles = StyleSheet.create({
   feedback: { fontSize: 15, lineHeight: 22, color: colors.error },
   feedbackCorrect: { color: colors.accent, fontWeight: '700' },
   answerArea: { minHeight: 120, padding: 10, gap: 8, borderRadius: 10, backgroundColor: colors.surface, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
+  largeAnswerArea: { minHeight: 170 },
   tiles: { gap: 8, padding: 10, flexDirection: 'row', flexWrap: 'wrap' },
   tile: { minHeight: 44, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, justifyContent: 'center' },
   tileLabel: { fontSize: 16, color: colors.text },

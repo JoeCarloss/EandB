@@ -1,4 +1,6 @@
-import { advance, flowProgress, markWrong, pagesFor, startFlow, stepOf, type LessonFlow } from '../lesson-flow';
+import {
+  advance, findResumePoint, flowProgress, joinTranslations, keyOf, markWrong, pagesFor, startFlow, stepOf, type LessonFlow, type SavedProgress,
+} from '../lesson-flow';
 import type { LessonPage } from '../types';
 
 const warmup = (lexemeId: number): LessonPage => ({
@@ -62,4 +64,43 @@ test('화면이 속한 단계를 알려주고, 다시 풀 때는 retry다', () =
 test('같은 상태에서 두 번 넘겨도 한 화면만 넘어간다', () => {
   const flow = startFlow([warmup(1), warmup(2)], finale);
   expect(advance(flow)).toEqual(advance(flow));
+});
+
+describe('이어 하기', () => {
+  const translate = (part: number): LessonPage => ({
+    kind: 'translate_ko', part, verseId: 'Gen.1.1', translationId: 'engwebp', excerptKo: `모범 ${part}`, blocks: [], distractors: [],
+    acceptedOrders: [], koChunks: [], excerpt: { before: '', text: '', after: '', isPartial: false, tokens: [], chunks: [], glosses: [] },
+  });
+  const pages = [warmup(1), translate(1), warmup(2), warmup(3), translate(2), warmup(4)];
+  const saved = (progress: Partial<SavedProgress>): SavedProgress => ({
+    partsDone: 1, translations: {}, results: [], retries: [], ...progress,
+  });
+  const resume = (progress: Partial<SavedProgress>) => startFlow(pages, finale, findResumePoint(pages, saved(progress)));
+
+  test('마친 토막의 다음 화면부터 시작하고, 진행 바도 그 자리다', () => {
+    expect(resume({ partsDone: 1 })).toMatchObject({ page: { lexemeId: 2 }, done: 2, isRetry: false });
+    expect(resume({ partsDone: 2 })).toMatchObject({ page: { lexemeId: 4 }, done: 5 });
+    expect(flowProgress(resume({ partsDone: 1 }))).toEqual({ current: 3, total: 7 });
+  });
+
+  test('나가지 않고 이어 간 것과 남은 화면, 다시 풀 문제가 같다', () => {
+    let flow = startFlow(pages, finale);
+    flow = advance(markWrong(flow))!; // warmup 1을 틀림
+    flow = markWrong(flow); // 첫 토막의 번역을 틀림
+    const retries = flow.retries.map((page) => keyOf(page)!);
+    expect(retries).toEqual(['warmup 1', 'translate_ko 1']);
+    expect(resume({ partsDone: 1, retries })).toEqual(advance(flow));
+  });
+
+  test('토막이나 문제가 달라져 맞지 않으면 처음부터 한다', () => {
+    expect(findResumePoint(pages, saved({ partsDone: 3 }))).toBeNull();
+    expect(findResumePoint(pages, saved({ retries: ['warmup 9'] }))).toBeNull();
+    expect(findResumePoint(pages, saved({ retries: ['warmup 2'] }))).toBeNull(); // 아직 풀지 않은 문제
+    expect(startFlow(pages, finale, null)).toMatchObject({ page: { lexemeId: 1 }, done: 0 });
+  });
+
+  test('토막의 번역을 차례로 잇고, 틀린 토막은 모범 번역을 넣는다', () => {
+    expect(joinTranslations(pages, { 2: '내 번역.' })).toEqual({ 'Gen.1.1': '모범 1 내 번역.' });
+    expect(joinTranslations(pages, { 2: '둘.', 1: '하나.' })).toEqual({ 'Gen.1.1': '하나. 둘.' });
+  });
 });
