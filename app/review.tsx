@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDatabase } from '../src/db/DatabaseProvider';
-import { loadTodayLesson } from '../src/db/overview';
+import { findNextLesson, loadLessons } from '../src/db/overview';
 import { loadProfile } from '../src/db/profile';
 import { loadDueCards, REVIEW_SESSION_SIZE, type ReviewCard } from '../src/db/review';
 import { toLocalDate } from '../src/domain/local-date';
@@ -27,7 +27,7 @@ export default function ReviewScreen() {
         goHome();
         return;
       }
-      const lesson = await loadTodayLesson(db);
+      const lesson = findNextLesson(await loadLessons(db));
       const profile = await loadProfile(db);
       setSession({
         cards: due.slice(0, REVIEW_SESSION_SIZE),

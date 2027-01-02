@@ -7,8 +7,11 @@ export type Goal = 'read_bible' | 'devotion';
 export const LEVELS: { value: Level; label: string }[] = [
   { value: 'beginner', label: '초급' },
   { value: 'intermediate', label: '중급' },
-  { value: 'advanced', label: '고급' },
+  { value: 'advanced', label: '상급' },
 ];
+
+/** 레슨 등급(1~3)의 이름. 레벨과 같은 이름을 쓴다. */
+export const gradeName = (grade: number): string => LEVELS[grade - 1]!.label;
 
 export const GOALS: { value: Goal; label: string }[] = [
   { value: 'read_bible', label: '성경을 영어로 읽고 싶어요' },

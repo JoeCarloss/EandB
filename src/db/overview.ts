@@ -9,22 +9,23 @@ export interface LessonListItem {
   estSeconds: number | null;
   /** 레슨의 첫 구절. 'Gen.1.1' */
   verseId: string;
-  book: string;
-  chapter: number;
+  pathId: string;
+  pathTitle: string;
+  /** 레슨 등급. 1 초급 | 2 중급 | 3 상급 */
+  level: number;
   isCompleted: boolean;
 }
 
-/** S3 경로: 모든 레슨을 순서대로 */
+/** S3 경로: 모든 레슨을 주제의 순서, 주제 안의 순서대로 */
 export async function loadLessons(db: Db): Promise<LessonListItem[]> {
   const rows = await db.getAllAsync<Omit<LessonListItem, 'isCompleted'> & { isCompleted: number }>(
     `SELECT l.id, l.title_ko AS titleKo, l.est_seconds AS estSeconds,
-            v.id AS verseId, v.book, v.chapter,
+            lv.verse_id AS verseId, l.path_id AS pathId, h.title_ko AS pathTitle, l.level,
             COALESCE(p.status = 'completed', 0) AS isCompleted
      FROM content.lesson l
      JOIN content.lesson_verse lv
        ON lv.lesson_id = l.id
       AND lv.seq = (SELECT MIN(seq) FROM content.lesson_verse WHERE lesson_id = l.id)
-     JOIN content.verse v ON v.id = lv.verse_id
      JOIN content.path h ON h.id = l.path_id
      LEFT JOIN lesson_progress p ON p.lesson_id = l.id
      ORDER BY h.seq, l.seq`,
@@ -33,10 +34,9 @@ export async function loadLessons(db: Db): Promise<LessonListItem[]> {
   return rows.map((row) => ({ ...row, isCompleted: row.isCompleted === 1 }));
 }
 
-/** 아직 마치지 않은 첫 레슨. 모두 마쳤으면 null */
-export async function loadTodayLesson(db: Db): Promise<LessonListItem | null> {
-  return (await loadLessons(db)).find((lesson) => !lesson.isCompleted) ?? null;
-}
+/** 아직 마치지 않은 첫 레슨. 홈의 오늘의 레슨이자 경로의 다음 레슨이다. 모두 마쳤으면 null */
+export const findNextLesson = (lessons: LessonListItem[]): LessonListItem | null =>
+  lessons.find((lesson) => !lesson.isCompleted) ?? null;
 
 export interface HomeSummary {
   /** 말씀과 함께한 날의 수 */
@@ -51,7 +51,7 @@ export async function loadHome(db: Db, now: Date): Promise<HomeSummary> {
   return {
     learningDays: await countDays(db),
     dueCount: (await loadDueCards(db, today)).length,
-    todayLesson: await loadTodayLesson(db),
+    todayLesson: findNextLesson(await loadLessons(db)),
   };
 }
 

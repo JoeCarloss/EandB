@@ -95,6 +95,8 @@ export default function SettingsScreen() {
         <OptionList options={LEVELS} selected={profile.level} onSelect={(level) => run(save({ level }))} />
         <Text style={styles.heading}>학습 단어</Text>
         <Button label="학습 단어 목록" variant="secondary" onPress={() => router.push('/words')} />
+        <Text style={styles.heading}>앱 정보</Text>
+        <Button label="출처와 이용 조건" variant="secondary" onPress={() => router.push('/sources')} />
       </ScrollView>
     </Screen>
   );

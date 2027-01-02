@@ -7,21 +7,21 @@
       "name": "Berean Standard Bible",
       "lang": "en",
       "license_type": "public_domain",
-      "attribution": null
+      "attribution": "본문은 2023년 4월 30일부터 퍼블릭 도메인이에요.\nberean.bible"
     },
     {
       "id": "engwebp",
       "name": "World English Bible",
       "lang": "en",
       "license_type": "public_domain",
-      "attribution": null
+      "attribution": "본문은 퍼블릭 도메인이에요. World English Bible이라는 이름은 eBible.org의 상표예요.\nebible.org"
     },
     {
       "id": "korrv",
       "name": "성경전서 개역한글판",
       "lang": "ko",
       "license_type": "public_domain",
-      "attribution": "대한성서공회, 1961"
+      "attribution": "대한성서공회, 1961. 국내 저작재산권 보호기간은 2011년 12월 31일에 끝났어요."
     }
   ]
 }

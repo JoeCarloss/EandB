@@ -1,8 +1,11 @@
 /** @jest-environment node */
-import { loadHome, loadLearningWords, loadLessons } from '../overview';
-import { loadProfile, saveProfile } from '../profile';
+import { DatabaseSync } from 'node:sqlite';
+
+import { findNextLesson, loadHome, loadLearningWords, loadLessons } from '../overview';
+import { gradeName, loadProfile, saveProfile } from '../profile';
 import { completeLesson, recordLessonAnswers, type LexemeAnswer } from '../progress';
 import { completeReview, loadDueCards, recordReviewAnswer } from '../review';
+import { loadSources } from '../sources';
 import { openTestDb } from '../test-support/open-test-db';
 import type { Db } from '../types';
 
@@ -85,7 +88,7 @@ test('복습만 마쳐도 함께한 날이 늘고, 하루를 걸러도 줄지 �
 
 test('마치지 않은 첫 레슨이 오늘의 레슨이고, 모두 마치면 없다', async () => {
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({
-    id: LESSON, verseId: 'Gen.1.1', book: 'Gen', chapter: 1, isCompleted: false,
+    id: LESSON, verseId: 'Gen.1.1', pathTitle: '위로와 용기', level: 1, isCompleted: false,
   });
   await completeLesson(db, LESSON, 50, [], day(10));
   expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
@@ -95,6 +98,37 @@ test('마치지 않은 첫 레슨이 오늘의 레슨이고, 모두 마치면 �
     { id: LESSON, isCompleted: true },
     { id: 'matt-005-13', isCompleted: true },
   ]);
+});
+
+test('주제는 path.seq 순서로 나오고, 홈의 오늘의 레슨은 경로의 다음 레슨과 같다', async () => {
+  const pathIds = async () => (await loadLessons(db)).map((lesson) => lesson.pathId);
+  const check = async () =>
+    expect((await loadHome(db, day(10))).todayLesson).toEqual(findNextLesson(await loadLessons(db)));
+  expect(await pathIds()).toEqual(['comfort-courage', 'love-wisdom']);
+  await check();
+
+  // 글자 순서와 반대로 바꿔, id가 아니라 seq로 정렬하는지 본다.
+  const raw = new DatabaseSync(opened.contentPath);
+  raw.exec("UPDATE path SET seq = 9 WHERE id = 'comfort-courage'");
+  raw.close();
+  expect(await pathIds()).toEqual(['love-wisdom', 'comfort-courage']);
+  expect((await loadHome(db, day(10))).todayLesson).toMatchObject({ id: 'matt-005-13' });
+  await check();
+  await completeLesson(db, 'matt-005-13', 50, [], day(10));
+  await check();
+});
+
+test('번역본마다 출처와 이용 조건이 있고, 개역한글을 퍼블릭 도메인이라고 쓰지 않는다', async () => {
+  const { translations, wordList } = await loadSources(db);
+  expect(translations.map(({ name }) => name)).toEqual([
+    'Berean Standard Bible (BSB)', 'World English Bible (WEB)', '성경전서 개역한글판 (개역한글)',
+  ]);
+  for (const { terms } of [...translations, wordList]) expect(terms).toBeTruthy();
+  expect(translations[2]!.terms).not.toContain('퍼블릭 도메인');
+});
+
+test('레벨과 레슨 등급은 같은 이름을 쓴다', () => {
+  expect([1, 2, 3].map(gradeName)).toEqual(['초급', '중급', '상급']);
 });
 
 test('학습 중인 단어와 다음 복습일을 보여준다', async () => {
